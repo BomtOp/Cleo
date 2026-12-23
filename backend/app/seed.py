@@ -3,7 +3,9 @@
 Times are relative to the moment of seeding, so the fest is always "happening right now" when a judge opens it.
 """
 import secrets
+from base64 import b64encode
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -11,6 +13,7 @@ from sqlalchemy.orm import Session
 from .core.db import Base, SessionLocal, now
 from .core.security import hash_password
 from .models import *
+from .services.pictures import shrink
 
 LOCK = 727001  # advisory lock: only one server seeds at a time
 PASSWORD = "cleo-demo-2027"
@@ -86,6 +89,22 @@ MORE_CLUBS = [
     ("Outdoor Club", "Trails, tents and early starts", "orange", "Weekend treks for every level, and a kit room with tents and sleeping bags to borrow.",
      "Wednesdays, 7 PM, Main gate", "Ishaan Bhat", ["Kunal Mitra", "Sana Rizvi", "Pranav Hegde"], "Trek leads", ("Bring water on Sunday", "Two litres each. The stream on the ridge trail is dry.")),
 ]
+SAMPLES = Path(__file__).parent / "samples"  # our own drawings, standing in for photos
+BRING = {
+    "campus-technology-fest-2027": ["College ID", "Your ticket on your phone", "Water bottle", "Laptop, if you're in the workshop", "A charger you don't mind sharing"],
+    "robot-night": ["A robot, or just curiosity", "Closed shoes", "College ID"],
+    "open-mic-night": ["Your ticket", "Your instrument, if you're playing", "A friend who claps loudly"],
+    "ridge-trail-sunrise": ["Two litres of water", "Shoes with grip", "A torch", "A light jacket", "Something to eat at the top"],
+    "pitch-night": ["A hard question", "College ID"],
+    "the-big-debate": ["An open mind", "A notebook"],
+}
+_look = lambda skin, hair, hc, top, extra="", glasses=False: {
+    "skin": skin, "hair": hair, "hc": hc, "top": top, "legs": "#3B3355", "glasses": glasses, "extra": extra}
+LOOKS = {
+    "Kavya": _look("#A9683F", "long", "#231A16", "#FFD23F", "headphones"), "Rehan": _look("#C98D62", "short", "#4A2E1E", "#8B5CF6", "shades"),
+    "Zoya": _look("#E8B48C", "puffs", "#A0522D", "#2FB574", "flower"), "Mihir": _look("#C98D62", "spikes", "#27A8FF", "#FF6FB1"),
+    "Aisha": _look("#8A5434", "bun", "#231A16", "#FF6FB1", "bandana"), "Ishaan": _look("#F0C49A", "curls", "#4A2E1E", "#2FB574", "cap"),
+}
 
 
 class Builder:
@@ -401,6 +420,58 @@ class Builder:
                            registration_open=False)
             self.log(e, "event", e, "closed", f"{name} is closed", start + 300, lead, "wrap_up")
 
+    def together(self):
+        """Posters, the album, chat, help and squads. Looks things up by name, so it also works on older sample data."""
+        self.users |= {u.name.split()[0]: u for u in self.db.scalars(select(User).where(User.institution_id == 1))}
+        events = {e.slug: e for e in self.db.scalars(select(Event))}
+        self.add(Helpline(institution_id=1, label="National emergency number", phone="112"),
+                 Helpline(institution_id=1, label="Campus health centre (sample)", phone="00000 00101"),
+                 Helpline(institution_id=1, label="Campus security, day and night (sample)", phone="00000 00102"),
+                 Helpline(institution_id=1, label="Someone to talk to (sample)", phone="00000 00103"))
+        for slug, things in BRING.items():
+            if slug in events:
+                events[slug].bring = things
+        for who, look in LOOKS.items():
+            if who in self.users:
+                self.users[who].look = look
+        fest = events.get("campus-technology-fest-2027")
+        if fest is None or "Priya" not in self.users:
+            return
+        who = lambda name: self.users[name].id
+        self.add(Helpline(institution_id=1, event_id=fest.id, label="Fest help desk (sample)", phone="00000 00104"))
+        fest.poster = self.photo(fest, "fest", "Ananya", kind="poster").key
+        shots = [self.photo(fest, *shot, at=-75 + 11 * n) for n, shot in enumerate((
+            ("desk", "Priya", "First in line, before the coffee"), ("stage", "Meghna", "Front row for the welcome"),
+            ("robot", "Nikhil", "It waved back. I'm fine."), ("lunch", "Joel", "Asked nicely. Got two samosas."),
+            ("selfie", "Sara", "Found my squad"), ("crowd", "Ritika", "Lightning talks got loud")))]
+        for n, p in enumerate(shots):
+            self.db.add_all([PhotoMark(photo_id=p.id, user_id=u, kind="love") for u in list(range(2, 30))[: (n * 7) % 17 + 3]])
+        for name, text_, ago, check in (
+                ("Ananya", "Doors are open. Shout here if anything looks off.", 88, False), ("Priya", "Desk is good. Badges for A to M are going fast.", 70, False),
+                ("Farhan", "I have the spare lanyards, bringing them over.", 66, False), ("Arjun", "Everything OK where you are?", 24, True),
+                ("Kavya", "Sound is clean up front. I'm free if you need hands.", 21, False)):
+            m = self.add(ChatMessage(event_id=fest.id, user_id=who(name), text=text_, is_check=check, created_at=self.at(-ago)))
+            if check:
+                self.db.add_all([ChatAnswer(message_id=m.id, user_id=who(x), ok=x != "Rahul") for x in ("Kavya", "Priya", "Farhan", "Rahul", "Meghna")])
+        self.add(Complaint(event_id=fest.id, about="crowd", text="The queue by the main gate blocks the ramp. Can someone move it?", created_at=self.at(-40)),
+                 Complaint(event_id=fest.id, user_id=who("Sara"), about="food", text="No vegan option at the snack table.", status="sorted",
+                           reply="Sorry about that. There's a marked tray at the left end now.", created_at=self.at(-55)))
+        for name, meet, people in (("Front row people", "Left side of the stage, five minutes before the keynote", ["Sara", "Ritika"]),
+                                   ("First timers", "Under the clock by registration", ["Nikhil", "Neha", "Pooja"])):
+            squad = self.add(Squad(event_id=fest.id, name=name, meet=meet))
+            self.db.add_all([SquadMember(event_id=fest.id, squad_id=squad.id, user_id=who(x)) for x in people])
+        for item in self.db.scalars(select(RunItem).where(RunItem.event_id == fest.id, RunItem.status.in_(("live", "done")))):
+            self.db.add_all([Cheer(run_item_id=item.id, user_id=who(x), count=n) for x, n in (("Nikhil", 21), ("Sara", 34), ("Ritika", 50))])
+        for slug in ("autumn-showcase", "freshers-jam", "code-sprint-2026"):
+            if slug in events:
+                self.db.add_all([Vibe(event_id=events[slug].id, user_id=who(x), vibe=v, note=note) for x, v, note in (
+                    ("Nikhil", "electric", "More of this, please."), ("Sara", "electric", ""), ("Zoya", "fun", "Start on time next year."), ("Joel", "chill", ""))])
+
+    def photo(self, event, file, name, caption="", kind="album", at=0):
+        full, thumb, w, h = shrink(b64encode((SAMPLES / f"{file}.jpg").read_bytes()).decode())
+        return self.add(Photo(key=secrets.token_urlsafe(16), event_id=event.id, user_id=self.users[name].id, kind=kind, caption=caption,
+                              full=full, thumb=thumb, width=w, height=h, created_at=self.at(at)))
+
 
 def build(db: Session) -> None:
     b = Builder(db)
@@ -411,6 +482,7 @@ def build(db: Session) -> None:
     b.others()
     b.club_life()
     b.campus()
+    b.together()
     # The runbook is made by the same code an organiser would use.
     from .api.memory import make_runbook
 
@@ -425,6 +497,8 @@ def seed_if_empty() -> None:
         elif db.scalar(select(Club.id).where(Club.name == "Tech Club", Club.about == "")) and not db.scalar(
                 select(Club.id).where(Club.name == MORE_CLUBS[0][0])):
             Builder(db).campus()  # sample data from an earlier version: add what's new, keep what's there
+        if not db.scalar(select(Helpline.id).where(Helpline.event_id.is_(None)).limit(1)):
+            Builder(db).together()
         db.commit()
 
 
