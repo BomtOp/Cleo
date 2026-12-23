@@ -8,3 +8,4 @@ export * from './client';
 export * from './scene';
 export * from './poster';
 export * from './links';
+export * from './social';

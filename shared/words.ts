@@ -43,7 +43,7 @@ const EVENT: Record<string, [Status, string]> = {
 const OTHER: Record<string, [Status, string]> = {
   requested: ['time', 'Asked'], confirmed: ['ok', 'Booked'], waitlisted: ['time', 'On the waitlist'], scheduled: ['time', 'Coming up'],
   done: ['ok', 'Done'], ok: ['ok', 'Working'], out_of_service: ['bad', 'Broken'], open: ['time', 'Open'], happened: ['bad', 'Happened'],
-  pending: ['time', 'Waiting'], skipped: ['time', 'Skipped'], todo: ['time', 'To do'], doing: ['time', 'Doing'], declined: ['bad', 'Said no'],
+  pending: ['time', 'Waiting'], held: ['time', 'Waiting for payment'], paid: ['ok', 'Paid'], refunded: ['time', 'Given back'], granted: ['ok', 'Got it'], waiting: ['time', 'Waiting'], denied: ['bad', 'Turned down'], planned: ['ok', "It's happening"], no: ['bad', 'Not this time'], skipped: ['time', 'Skipped'], todo: ['time', 'To do'], doing: ['time', 'Doing'], declined: ['bad', 'Said no'],
   accepted: ['ok', 'Said yes'], shortlisted: ['time', 'Shortlisted'], interview: ['time', 'Interview'], applied: ['time', 'New'],
   awaiting_approval: ['time', 'Waiting for you'], failed: ['bad', "Didn't work"], stale: ['time', 'Out of date'], closed: ['ok', 'Closed'],
 };
@@ -60,3 +60,5 @@ export const KINDS: Record<string, string> = {
 export const ROLES: Record<string, string> = {
   president: 'President', lead: 'Lead', member: 'Member', organiser: 'Organiser', crew: 'Crew', faculty: 'Faculty', admin: 'Campus office', student: 'Student', guest: 'Guest',
 };
+
+export const GUESTS: Record<string, string> = { chief_guest: 'Chief guest', speaker: 'Speaker', performer: 'Performer', judge: 'Judge', host: 'Host' };

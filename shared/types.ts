@@ -1,4 +1,5 @@
 /** Shapes the backend sends. Times are ISO strings in UTC. */
+import type { Handles } from './social';
 export type Role = 'lead' | 'organiser' | 'faculty' | 'crew' | 'guest';
 export type Me = {
   id: number; name: string; email: string; campus_role: 'student' | 'faculty' | 'admin'; institution: string; demo_mode: boolean;
@@ -7,7 +8,7 @@ export type Me = {
 export type EventOut = {
   id: number; name: string; slug: string; summary: string; status: string; starts_at: string; ends_at: string; capacity: number;
   going: number; registration_open: boolean; club: { id: number; name: string; colour: string }; my_registration: string | null; my_role: Role;
-  poster: string; bring: string[];
+  poster: string; bring: string[]; price: number; seats_left: number; ideas_open: boolean; rating: Rating;
 };
 export type EventDetail = EventOut & {
   lessons?: string; can_approve_recovery?: boolean;
@@ -79,7 +80,7 @@ export type Replay = {
   tasks: { id: number; title: string }[];
   steps: { id: number; at: string; entity: string; entity_id: number; from: string | null; to: string; summary: string; actor: string; cause: string | null }[];
 };
-export type Ticket = { event: { id: number; name: string; starts_at: string }; status: string; code: string | null; checked_in_at: string | null };
+export type Ticket = { event: { id: number; name: string; starts_at: string }; status: string; code: string | null; checked_in_at: string | null; payment: { id: number; status: string; amount: number; holds_until: string } | null };
 export type Notifications = {
   unread: number;
   items: { id: number; title: string; body: string; link: string; needs_ack: boolean; created_at: string; read_at: string | null; acked_at: string | null }[];
@@ -90,7 +91,7 @@ export type ClubRow = {
 };
 export type Campus = {
   todo: { title: string; detail: string; link: string; action: string; at: string | null }[]; events: EventOut[]; clubs: ClubRow[]; people: number;
-  news: { id: number; title: string; body: string; created_at: string; author: string; club: { id: number; name: string } }[];
+  news: { id: number; title: string; body: string; created_at: string; author: string; is_public: boolean; club: { id: number; name: string } }[];
 };
 export type Drive = { id: number; title: string; description: string; questions: string[]; closes_at: string; is_open: boolean };
 export type Club = {
@@ -98,7 +99,7 @@ export type Club = {
   events: { id: number; name: string; status: string; starts_at: string }[];
   members?: { id: number; user_id: number; name: string; role: string }[];
   committee?: { label: string; roles: { id: number; title: string; responsibilities: string; name: string }[] } | null;
-  about: string; meets: string; member_count: number; runs_it: { user_id: number; name: string; role: string }[];
+  handles: Handles; about: string; meets: string; member_count: number; runs_it: { user_id: number; name: string; role: string }[];
   announcements: { id: number; title: string; body: string; created_at: string; author: string; is_public: boolean }[];
   tasks?: { id: number; title: string; status: 'todo' | 'doing' | 'done'; due_at: string | null; assignee: { id: number; name: string } | null }[];
 };
@@ -120,6 +121,7 @@ export type Alert = { id: number; kind: 'delay' | 'emergency' | 'news'; title: s
 export type PublicEvent = PosterOf & {
   id: number; summary: string; ends_at: string; club: string; seats_left: number; going: number; registration_open: boolean; bring: string[]; alerts: Alert[];
   schedule: { id: number; title: string; speaker: string; starts_at: string; ends_at: string; status: string; venue: string | null }[];
+  price: number; ideas_open: boolean; rating: Rating; club_rating: Rating; speakers: Speaker[]; reviews: Review[];
 };
 export type Snap = {
   id: number; key: string; caption: string; width: number; height: number; by: string; user_id: number; mine: boolean; created_at: string;
@@ -137,4 +139,36 @@ export type Stamp = { key: string; title: string; how: string; got: boolean };
 export type Fun = {
   stamps: Stamp[]; cheers: Record<string, { total: number; mine: number }>; vibe: { vibe: string; note: string } | null; vibes: Record<string, number>; notes: string[];
 };
-export type Squad = { id: number; name: string; meet: string; size: number; count: number; mine: boolean; people: { id: number; name: string }[] };
+export type Squad = { id: number; name: string; meet: string; size: number; count: number; mine: boolean; people: { id: number; name: string; handles?: Handles }[] };
+
+export type Rating = { count: number; average: number | null };
+export type Review = { id: number; stars: number; text: string; reply: string; created_at: string; by: string; mine?: boolean; reported?: boolean; hidden?: boolean; reports?: number };
+export type Reviews = Rating & {
+  spread: number[]; club: Rating & { name: string }; mine: Review | null; why_not: string | null; can_reply: boolean; can_judge: boolean; reviews: Review[];
+};
+export type Speaker = {
+  id: number; kind: 'chief_guest' | 'speaker' | 'performer' | 'judge' | 'host'; name: string; designation: string; organisation: string; bio: string; part: string;
+  links: string[]; photo: string; checked: boolean; sessions: { id: number; title: string; starts_at: string; status: string }[];
+};
+export type ShareLink = { path: string; code: string; visits: number; joined: number; club_handles: Handles; my_handles: Handles };
+export type News = {
+  id: number; title: string; body: string; created_at: string; club: { id: number; name: string; colour: string; handles: Handles };
+  event: (PosterOf & { id: number; slug: string }) | null;
+};
+export type CleoSays = { answer: string | null; source: string | null; sure: boolean; by: 'cleo' | 'claude' };
+export type Question = { id: number; text: string; answer: string; people: number; mine: boolean; created_at: string };
+export type Questions = { can_manage: boolean; claude: boolean; answered: Question[]; waiting: Question[] };
+export type Permission = {
+  id: number | null; from: 'team' | 'cleo'; status: 'granted' | 'waiting' | 'denied'; title: string; detail: string; holder: string; decider: string; outside: boolean;
+  reason: string; at: string; needed_by: string | null; asked_by: string | null; written_by: string | null; link: string | null; can_decide: boolean; can_edit: boolean;
+};
+export type Asked = { id: number; title: string; detail: string; holder: string; needed_by: string | null; asked_by: string | null; event: { id: number; name: string; starts_at: string } };
+export type Idea = {
+  id: number; text: string; status: 'open' | 'planned' | 'no'; reply: string; up: number; down: number; mine: boolean; my_vote: boolean | null; hidden?: boolean; reports?: number; by?: string;
+};
+export type Ideas = { open: boolean; prompt: string; can_manage: boolean; deck: { id: number; text: string }[]; swiped: number; people: number; ranked: Idea[]; left: number };
+export type Payment = {
+  id: number; code: string; label: string; amount: number; status: 'pending' | 'paid' | 'expired' | 'refunded'; method: string; problem: string; holds_until: string; created_at: string;
+  paid_at: string | null; refunded_at: string | null; handed_over_at: string | null; is_ticket: boolean; event: { id: number; name: string; starts_at: string }; practice: boolean; by?: string; name?: string;
+};
+export type Extra = { id: number; name: string; price: number; left: number; on_sale: boolean; stock?: number };
