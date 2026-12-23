@@ -28,7 +28,7 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
           {!id && p.registration_open && <Acts><Btn go href={`/signin?next=/events/${p.id}`}>Sign in to get a seat</Btn></Acts>}
         </Panel>
         <Panel title="What's happening">
-          {p.schedule.length ? <Rows>{p.schedule.map((s, i) => <Row key={i} lead={<Time>{time(s.starts_at)}</Time>} title={s.title} detail={[s.speaker, s.venue].filter(Boolean).join(', ')} end={s.status === 'live' ? <Tag is="ok">On now</Tag> : s.status === 'done' ? <Tag is="ok">Done</Tag> : null} />)}</Rows> : <None>The programme isn't out yet.</None>}
+          {p.schedule.length ? <Rows>{p.schedule.map((s, i) => <Row key={i} lead={<Time>{time(s.starts_at)}</Time>} title={s.title} detail={[s.speaker, s.venue].filter(Boolean).join(', ')} end={s.status === 'live' ? <Tag is="ok">On now</Tag> : s.status === 'done' ? <Tag is="ok">Done</Tag> : null} />)}</Rows> : <None>{p.status === 'closed' ? 'No programme was kept for this one.' : "The programme isn't out yet."}</None>}
         </Panel>
         {!!jobs.data?.length && <OpenJobs id={id!} jobs={jobs.data} />}
       </>}

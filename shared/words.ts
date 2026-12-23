@@ -17,7 +17,7 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function away(iso: string, from: Date = new Date()): string {
   const m = minutes(from, iso);
   const n = Math.abs(m);
-  const text = n < 1 ? 'now' : n < 90 ? `${n} min` : n < 36 * 60 ? `${Math.round(n / 60)} hours` : plural(Math.round(n / 1440), 'day');
+  const text = n < 1 ? 'just now' : n < 90 ? `${n} min` : n < 36 * 60 ? `${Math.round(n / 60)} hours` : plural(Math.round(n / 1440), 'day');
   return n < 1 ? text : m > 0 ? `in ${text}` : `${text} ago`;
 }
 

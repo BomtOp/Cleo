@@ -29,7 +29,7 @@ export default function PlanGraph({ plan, chosen, choose, glow }: { plan: Plan; 
   });
   return (
     <div className="graph">
-      <ReactFlow nodes={nodes} edges={edges} nodeTypes={types} onNodeClick={(_, n) => choose(Number(n.id))} fitView minZoom={0.25} nodesDraggable={false} nodesConnectable={false} preventScrolling={false}>
+      <ReactFlow nodes={nodes} edges={edges} nodeTypes={types} onNodeClick={(_, n) => choose(Number(n.id))} defaultViewport={{ x: 18, y: 18, zoom: 0.85 }} minZoom={0.25} nodesDraggable={false} nodesConnectable={false} preventScrolling={false}>
         <Background color="#E9DDC0" gap={18} /><Controls showInteractive={false} />
       </ReactFlow>
     </div>

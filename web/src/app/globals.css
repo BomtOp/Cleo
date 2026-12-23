@@ -261,7 +261,7 @@ main.home-main{margin-top:-6px;position:relative;z-index:5}
 .panel>h2+.rows{margin-top:-4px}
 .rows .end{text-align:right;display:flex;gap:10px;align-items:center;justify-content:flex-end}.rows .under{grid-column:1/-1}
 .rows li.later{opacity:.5}.rows li.t{grid-template-columns:minmax(48px,auto) 1fr auto}.rows .link{min-height:44px}
-.rows a b,.rows button b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.rows b a,.rows a b,.rows button b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 .none{color:var(--mute);font-weight:600}
 .f{margin-top:14px}.panel>.f:first-child,.f:first-child{margin-top:0}.f label{font-weight:700;display:block}.f small{margin-top:4px}
 .f input,.f select,.f textarea{display:block;width:100%;min-height:52px;margin-top:5px;border:var(--outline-fine) solid var(--ink);border-radius:var(--round-button);background:#fff;padding:0 14px;font-size:16px;font-weight:600}
@@ -312,4 +312,4 @@ mark{background:var(--sand);color:inherit;font-weight:700;padding:0 2px;border-r
 @media(min-width:800px){.map{aspect-ratio:4/3}.zone{font-size:14px}}
 .nums{margin-bottom:12px}
 .links{display:flex;gap:18px;flex-wrap:wrap}.again{margin-top:20px}.note{display:block;margin-top:8px}.under>.note,.stack>.note{margin-top:0}.code{text-align:center;font-weight:800;letter-spacing:.04em;overflow-wrap:anywhere}
-.chips .chip{min-height:44px}
+.chips .chip{min-height:44px}.chips{margin-bottom:10px}
