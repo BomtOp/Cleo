@@ -18,7 +18,7 @@ function Buttons({ path, text, club, mine, slug }: Said) {
     <Acts>
       <Btn small onClick={() => copy(url, 'Link copied')}>Copy the link</Btn>
       {!!slug && <Btn small onClick={copyWhatsApp}>Copy WhatsApp update</Btn>}
-      {!!slug && <Btn small onClick={() => openOut(`/api/public/events/${slug}/calendar.ics`)}>Add to calendar (.ics)</Btn>}
+      {!!slug && <Btn small onClick={() => openOut(`${site()}/api/public/events/${slug}/calendar.ics`)}>Add to calendar</Btn>}
       {sheet && <Btn small onClick={() => shareText(text, url)}>More apps</Btn>}
     </Acts>
     {!!slug && <Small>For Instagram you get a picture of the event for your story. Put the link in with a link sticker.{club?.instagram ? ` Tag @${club.instagram}.` : ''}</Small>}

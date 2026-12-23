@@ -87,7 +87,7 @@ function ShiftNotes({ eventId, taskId }: { eventId: number; taskId: number }) {
         </Rows>
       ) : <None>No handover notes yet. Leave one for the next shift.</None>}
       <Form submit={() => { if (!text.trim()) return; act(() => api.post(`/events/${eventId}/tasks/${taskId}/notes`, { text: text.trim(), urgent }), () => { setText(''); setUrgent(false); }); }}>
-        <Field label="Leave a note for the next shift" value={text} set={setText} maxLength={300} placeholder="e.g. Mic 2 battery is low, spares are in the green box" />
+        <Field label="Leave a note for the next shift" value={text} set={setText} maxLength={300} placeholder="Mic 2 battery is low, spares are in the green box" />
         <Switch on={urgent} set={setUrgent}>Mark as urgent</Switch>
         <Oops>{error}</Oops>
         <Acts><Submit busy={busy}>Pin note</Submit></Acts>
