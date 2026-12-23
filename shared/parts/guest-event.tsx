@@ -1,5 +1,5 @@
 'use client';
-import { away, date, type Fun, guestTabs, plural, type PublicEvent, rupees, type TaskOpen, type Ticket, time, timeFull } from '@cleo/shared';
+import { type Alert, away, date, type Fun, guestTabs, plural, type PublicEvent, rupees, type TaskOpen, type Ticket, time, timeFull } from '@cleo/shared';
 import { Alarms, CheerBtn, Poster, Stamps, Stars } from '@/components/fun';
 import { Screen } from '@/components/screen';
 import { Acts, B, Big, Br, Btn, Good, None, Oops, P, Panel, Row, Rows, Small, Stack, TextBtn, TextLink, Time } from '@/components/ui';
@@ -20,6 +20,8 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
   const e = useApi<PublicEvent>(`/public/events/${slug}`, 15000);
   const jobs = useApi<TaskOpen[]>(id ? `/events/${id}/open-jobs` : null);
   const fun = useApi<Fun>(id ? `/events/${id}/fun` : null, 15000);
+  // Signed in, people also see the messages meant for their group.
+  const alerts = useApi<Alert[]>(id ? `/events/${id}/alerts` : null, 15000);
   const { act, error, busy } = useAct();
   const go = useGo();
   const me = useMe();
@@ -35,7 +37,7 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
   return (
     <Screen title={p?.name ?? ''} needs={[e]} height={0} bare={!id} event={id && p ? { id, name: p.name, my_role: 'guest' } : undefined} tabs={id ? guestTabs(id) : undefined}>
       {p && <>
-        <Alarms list={p.alerts} />
+        <Alarms list={alerts.data ?? p.alerts} />
         <Poster e={p} big />
         <Stack>
           <Panel title={p.status === 'live' ? "It's on now!" : over ? 'That was fun' : 'Are you in?'}>

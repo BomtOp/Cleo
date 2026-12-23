@@ -163,6 +163,16 @@ class PushSubscription(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class PushKey(Base):
+    """The one key pair this copy of Cleo signs its pushes with. Made the first time it's needed."""
+
+    __tablename__ = "push_keys"
+    __table_args__ = (CheckConstraint("id = 1", name="only_one"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    public: Mapped[str]
+    private: Mapped[str]
+
+
 class LiveQuestion(Base):
     """An audience question during a live session or speaker talk."""
 

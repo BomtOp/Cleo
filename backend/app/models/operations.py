@@ -130,7 +130,8 @@ class Notification(Base):
     then delivered by the worker. sent, read and acknowledged are three different facts."""
 
     __tablename__ = "notifications"
-    __table_args__ = (Index("ix_notifications_due", "next_try_at", postgresql_where="email_status = 'queued'"),)
+    __table_args__ = (Index("ix_notifications_due", "next_try_at", postgresql_where="email_status = 'queued'"),
+                      Index("ix_notifications_push", "id", postgresql_where="push_status = 'queued'"))
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     event_id: Mapped[int | None] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
@@ -138,6 +139,7 @@ class Notification(Base):
     body: Mapped[str] = mapped_column(default="")
     link: Mapped[str] = mapped_column(default="")
     needs_ack: Mapped[bool] = mapped_column(default=False)
+    alert_id: Mapped[int | None] = mapped_column(ForeignKey("event_alerts.id", ondelete="SET NULL"), index=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     read_at: Mapped[datetime | None]
     acked_at: Mapped[datetime | None]
@@ -146,6 +148,7 @@ class Notification(Base):
     escalate_to: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     escalated_at: Mapped[datetime | None]
     email_status: Mapped[str] = mapped_column(default="queued")  # queued | sent | failed | skipped
+    push_status: Mapped[str] = mapped_column(default="queued", server_default="skipped")  # queued | sent | skipped
     attempts: Mapped[int] = mapped_column(default=0)
     next_try_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

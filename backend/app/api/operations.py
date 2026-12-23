@@ -33,6 +33,7 @@ from ..models import (
     User,
 )
 from ..services import crew, planning, recovery
+from ..services.alerts import confirm
 from ..services.notify import tell
 from .clubs import get_or_404, names
 from .identity import shift_out
@@ -439,6 +440,8 @@ def acknowledge(notification_id: int, user: Me, db: DB):
     n = get_or_404(db, Notification, notification_id, "message", user_id=user.id)
     n.acked_at = n.acked_at or now()
     n.read_at = n.read_at or now()
+    if n.alert_id:
+        confirm(db, n.alert_id, user.id)
     db.commit()
     return {"ok": True}
 

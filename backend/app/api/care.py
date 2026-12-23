@@ -6,14 +6,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
 from ..core.db import now
-from ..core.errors import conflict, forbidden, invalid
+from ..core.errors import conflict, forbidden, invalid, not_found
 from ..core.history import record
 from ..core.idempotency import Key, once
 from ..core.permissions import MANAGE, event_role, get_event
 from ..core.security import DB, Me
-from ..models import Complaint, Event, EventAlert, Helpline, User
+from ..models import AlertReceipt, Complaint, Event, EventAlert, EventTeam, Helpline, User
 from ..services import recovery
-from ..services.alerts import announce, showing
+from ..services.alerts import announce, confirm, recipients, showing
 from ..services.crew import organisers
 from ..services.notify import tell
 from .clubs import get_or_404
@@ -35,16 +35,13 @@ class NewAlert(BaseModel):
 @router.get("/alerts")
 def alerts(event_id: int, user: Me, db: DB):
     e = open_event(db, user, event_id)
-    can_manage = event_role(db, user, e) in MANAGE
-    return showing(db, e, user_id=user.id, include_unacked=can_manage)
+    return showing(db, e, user_id=user.id, manage=event_role(db, user, e) in MANAGE)
 
 
 @router.get("/alerts/teams")
 def alert_teams(event_id: int, user: Me, db: DB):
-    from ..models import Task
     e = get_event(db, user, event_id, *MANAGE)
-    rows = db.scalars(select(Task.team).where(Task.event_id == e.id, Task.team != "").distinct().order_by(Task.team)).all()
-    return rows
+    return db.scalars(select(EventTeam.name).where(EventTeam.event_id == e.id).order_by(EventTeam.name)).all()
 
 
 @router.post("/alerts", status_code=201)
@@ -54,7 +51,9 @@ def send_alert(event_id: int, body: NewAlert, user: Me, db: DB, key: Key = None)
         raise conflict("not_announced", "Nobody is coming to this event yet, so there's no one to tell.")
     audience = body.audience.strip() or "everyone"
     if audience not in ("everyone", "checked_in", "crew", "organisers") and not audience.startswith("team:"):
-        raise invalid("bad_audience", "Pick who should get this message.")
+        raise invalid("Pick who should get this message.")
+    if audience != "everyone" and not any(recipients(db, e, audience)):
+        raise conflict("nobody", "There's nobody in that group yet.")
     _throttle(f"alert:{e.id}", 10, 600)
     return once(db, user, key, lambda: {
         "id": announce(db, e, body.kind, body.title.strip(), body.body.strip(), actor_id=user.id, audience=audience).id
@@ -63,23 +62,15 @@ def send_alert(event_id: int, body: NewAlert, user: Me, db: DB, key: Key = None)
 
 @router.post("/alerts/{alert_id}/ack")
 def ack_alert(event_id: int, alert_id: int, user: Me, db: DB):
-    from ..models import AlertReceipt
     e = open_event(db, user, event_id)
-    get_or_404(db, EventAlert, alert_id, "alert", event_id=e.id)
-    rec = db.get(AlertReceipt, (alert_id, user.id))
-    if rec is None:
-        rec = AlertReceipt(alert_id=alert_id, user_id=user.id, acked_at=now())
-        db.add(rec)
-    elif rec.acked_at is None:
-        rec.acked_at = now()
+    if not confirm(db, get_or_404(db, EventAlert, alert_id, "alert", event_id=e.id).id, user.id):
+        raise not_found("alert")  # the same answer as for one that doesn't exist
     db.commit()
     return {"ok": True}
 
 
 @router.post("/alerts/{alert_id}/ping")
 def ping_unacked(event_id: int, alert_id: int, user: Me, db: DB):
-    from ..models import AlertReceipt
-    from ..services.push import send_push
     e = get_event(db, user, event_id, *MANAGE)
     a = get_or_404(db, EventAlert, alert_id, "alert", event_id=e.id)
     if a.cleared_at is not None:
@@ -93,8 +84,7 @@ def ping_unacked(event_id: int, alert_id: int, user: Me, db: DB):
     for r in unacked:
         r.pinged_at = ts
     head = f"Reminder: {a.title}"
-    tell(db, target_ids, head, a.body or "Please confirm you saw this update.", link=f"/events/{e.id}", event_id=e.id, needs_ack=True)
-    send_push(db, target_ids, head, a.body or e.name, link=f"/events/{e.id}")
+    tell(db, target_ids, head, a.body or "Please confirm you saw this update.", link=f"/events/{e.id}", event_id=e.id, needs_ack=True, alert_id=a.id)
     db.commit()
     return {"pinged": len(target_ids)}
 
