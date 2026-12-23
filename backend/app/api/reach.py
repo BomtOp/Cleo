@@ -3,7 +3,7 @@ import secrets
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -29,6 +29,7 @@ from ..models import (
     Speaker,
     User,
 )
+from ..services import card
 from ..services.crew import organisers
 from ..services.notify import tell
 from ..services.pictures import shrink
@@ -72,6 +73,18 @@ def visit(code: str, db: DB, request: Request):
     db.execute(update(ShareLink).where(ShareLink.code == code).values(visits=ShareLink.visits + 1))
     db.commit()
     return {"ok": True}
+
+
+@router.get("/public/events/{slug}/card.jpg")
+def share_card(slug: str, db: DB, story: bool = False):
+    """The picture that appears with a pasted link, or a tall one to put in a story."""
+    e = db.scalar(select(Event).where(Event.slug == slug, Event.status.in_(PUBLIC)))
+    if e is None:
+        raise not_found("event")
+    club = db.get(Club, e.club_id)
+    poster = db.scalar(select(Photo.full).where(Photo.key == e.poster)) if e.poster else None
+    return Response(card.draw(e.name, club.name, club.colour, e.starts_at, e.price, poster, story=story), media_type="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=600"})
 
 
 @router.get("/events/{event_id}/shares")
