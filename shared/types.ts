@@ -1,0 +1,103 @@
+/** Shapes the backend sends. Times are ISO strings in UTC. */
+export type Role = 'lead' | 'organiser' | 'faculty' | 'crew' | 'guest';
+export type Me = {
+  id: number; name: string; email: string; campus_role: 'student' | 'faculty' | 'admin'; institution: string; demo_mode: boolean;
+  clubs: { id: number; name: string; colour: string; role: string }[];
+};
+export type EventOut = {
+  id: number; name: string; slug: string; summary: string; status: string; starts_at: string; ends_at: string; capacity: number;
+  going: number; registration_open: boolean; club: { id: number; name: string }; my_registration: string | null; my_role: Role;
+};
+export type EventDetail = EventOut & {
+  lessons?: string; can_approve_recovery?: boolean;
+  members?: { user_id: number; name: string; role: string; can_approve_until: string | null }[];
+  clubs?: { id: number; name: string; can_edit: boolean; host: boolean }[];
+  approvals?: { id: number; round: number; step: number; approver_role: string; status: string; reason: string; decided_by: string | null }[];
+};
+export type Task = {
+  id: number; title: string; description: string; kind: 'task' | 'milestone'; status: string; criticality: string; team: string | null;
+  team_id: number | null; skill: string | null; skill_id: number | null; people_needed: number; people_yes: number; people_asked: number;
+  is_micro: boolean; owner_id: number | null; starts_at: string; ends_at: string; blocked_reason: string; version: number;
+};
+export type Plan = {
+  graph_version: number; tasks: Task[]; links: { before: number; after: number; kind: 'hard' | 'soft' }[]; critical_path: number[];
+  teams: { id: number; name: string }[];
+};
+export type Slot = { starts_at: string; ends_at: string };
+export type Assignment = Slot & {
+  id: number; task_id: number; user_id: number; name: string; status: string; offer_expires_at: string | null;
+  checked_in_at: string | null; share_path: string | null;
+};
+export type Crew = {
+  people: { id: number; name: string; max_hours: number; free: Slot[] }[];
+  assignments: Assignment[];
+  swaps: { id: number; status: string; from: string; to: string; task: string; reason: string }[];
+};
+export type Candidates = { can: { user_id: number; name: string; reasons: string[] }[]; cannot: { user_id: number; name: string; reason: string }[] };
+export type Check = { ok: boolean; weight: number; text: string; link: string };
+export type Overview = {
+  event: EventOut; readiness: { score: number; open: Check[]; passed: Check[] }; now: string; can_approve_recovery: boolean;
+  crew: { needed: number; confirmed: number; checked_in: number };
+  incidents: { id: number; title: string; severity: string; status: string }[];
+  feed: { id: number; at: string; summary: string; actor: string }[]; chaos: boolean;
+};
+export type RecoveryOption = {
+  id: number; rank: number; title: string; status: string; reasons: string[]; tradeoffs: string[]; decided_by: string | null;
+  note: string; waiting: boolean; people: { id: number; name: string }[];
+};
+export type Incident = {
+  id: number; event_id: number; event_name: string; kind: string; title: string; description: string; severity: string; status: string;
+  is_simulation: boolean; created_at: string; resolved_at: string | null; duplicate_of: number | null; reporter: string;
+  owner: string | null; can_manage: boolean; can_approve: boolean;
+  impacts: { task_id: number; title: string; effect: 'blocked' | 'at_risk' | 'safe'; path: number[]; reason: string }[];
+  sessions: { id: number; title: string; starts_at: string }[]; plans: RecoveryOption[];
+  history: { id: number; at: string; summary: string }[];
+};
+export type RunItem = Slot & {
+  id: number; title: string; speaker: string; status: string; venue: string | null; resource_id: number | null; task_id: number | null;
+  readiness?: { ready: boolean; waiting_for: string | null; urgent: boolean };
+};
+export type Shift = Slot & {
+  id: number; status: string; offer_expires_at: string | null; checked_in_at: string | null; event: { id: number; name: string };
+  task: { id: number; title: string; description: string; status: string; version: number; team: string | null; criticality: string };
+  name?: string;
+};
+export type Resource = {
+  id: number; name: string; kind: string; category: string; capacity: number | null; location: string; status: string; owner: string;
+};
+export type Booking = Slot & { id: number; status: string; task_id: number | null; resource: Resource };
+export type Kit = {
+  bookings: Booking[]; resources: Resource[];
+  busy: (Slot & { id: number; resource_id: number; club: string; mine: boolean; status: string })[];
+  watch: { category: string; text: string }[] };
+export type Zone = {
+  id: number; name: string; kind: string; x: number; y: number; w: number; h: number; resource_id: number | null; next: string | null;
+  problems: string[]; crowd: { count: number | null; capacity: number; at: string | null; by: string | null } | null;
+};
+export type Replay = {
+  tasks: { id: number; title: string }[];
+  steps: { id: number; at: string; entity: string; entity_id: number; from: string | null; to: string; summary: string; actor: string; cause: string | null }[];
+};
+export type Ticket = { event: { id: number; name: string; starts_at: string }; status: string; code: string | null; checked_in_at: string | null };
+export type Notifications = {
+  unread: number;
+  items: { id: number; title: string; body: string; link: string; needs_ack: boolean; created_at: string; read_at: string | null; acked_at: string | null }[];
+};
+export type ClubRow = { id: number; name: string; tagline: string; colour: string; members: number; recruiting: boolean; my_role: string | null };
+export type Drive = { id: number; title: string; description: string; questions: string[]; closes_at: string; is_open: boolean };
+export type Club = {
+  id: number; name: string; tagline: string; colour: string; my_role: string | null; drives: Drive[];
+  events: { id: number; name: string; status: string; starts_at: string }[];
+  members?: { id: number; user_id: number; name: string; role: string }[];
+  committee?: { label: string; roles: { id: number; title: string; responsibilities: string; name: string }[] } | null;
+  announcements?: { id: number; title: string; body: string; created_at: string; author: string }[];
+  tasks?: { id: number; title: string; status: 'todo' | 'doing' | 'done'; due_at: string | null; assignee: { id: number; name: string } | null }[];
+};
+export type Profile = {
+  bio: string; interests: string[]; opted_out: string[]; shared_pool: boolean; max_hours: number;
+  skills: { id: number; name: string; verified: boolean; needs_verification: boolean }[]; availability: Slot[];
+};
+export type Passport = {
+  name: string; code: string; user_id: number; hours: number; events: number; verified_skills: string[];
+  work: { title: string; criticality: string; team: string | null; event: string; starts_at: string; ends_at: string; checked_in: boolean }[];
+};
