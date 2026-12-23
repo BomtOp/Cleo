@@ -1,5 +1,5 @@
 /** Posters, photos, chat and the playful parts. Same names and props as the website's. */
-import { type Alert, away, CLEO, clubColour, date, first, INK, type Look, type Mood, type PosterOf, posterArt, type Snap, type Stamp, timeFull, tokens } from '@cleo/shared';
+import { type Alert, away, CLEO, clubColour, date, first, INK, type Look, lookFor, type Mood, person, type PosterOf, posterArt, type Snap, type Stamp, timeFull, tokens } from '@cleo/shared';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Children, type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -91,16 +91,42 @@ export const BigSnap = ({ p }: { p: Snap }) => <Whole uri={photoUrl(p.key)} alt=
 
 /* ---- chat ---- */
 /** The conversation, kept scrolled to the newest message unless someone is reading back. */
-export function Talk({ last, children }: { last: number; children: ReactNode }) {
+export function Talk({ last, short, children }: { last: number; short?: boolean; children: ReactNode }) {
   const box = useRef<ComponentRef<typeof ScrollView>>(null);
   const low = useRef(true);
   const { height } = useWindowDimensions();
-  return <ScrollView ref={box} nestedScrollEnabled style={{ height: Math.min(520, height * 0.5) }} contentContainerStyle={{ gap: 14, paddingVertical: 6 }} accessibilityLabel="Messages" accessibilityLiveRegion="polite"
+  return <ScrollView ref={box} nestedScrollEnabled style={{ [short ? 'maxHeight' : 'height']: Math.min(520, height * 0.5), flexGrow: 0 }} contentContainerStyle={{ gap: 14, paddingVertical: 6 }} accessibilityLabel="Messages" accessibilityLiveRegion="polite"
     scrollEventThrottle={64} onScroll={({ nativeEvent: n }) => { low.current = n.contentSize.height - n.contentOffset.y - n.layoutMeasurement.height < 60; }} onContentSizeChange={() => low.current && box.current?.scrollToEnd({ animated: last > 0 })}>{children}</ScrollView>;
 }
 export const Bubble = ({ id, name, mine, at, loud, children }: { id: number; name: string; mine?: boolean; at: string; loud?: boolean; children: ReactNode }) => <View style={{ flexDirection: 'row', gap: 10, maxWidth: '90%', alignSelf: mine ? 'flex-end' : 'flex-start' }}>
-  {!mine && <Face id={id} />}<View style={{ flexShrink: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}><Text style={s.small}>{mine ? 'You' : name}, {timeFull(at)}</Text>
+  {!mine && (id ? <Face id={id} /> : <CleoFace />)}<View style={{ flexShrink: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}><Text style={s.small}>{mine ? 'You' : name}, {timeFull(at)}</Text>
     <View style={[st.said, mine ? { borderTopLeftRadius: 18, borderTopRightRadius: 4, backgroundColor: '#D6EEFF' } : null, loud && { backgroundColor: c.sand }]}>{Children.map(children, (x) => (typeof x === 'string' ? <Text style={s.semi}>{x}</Text> : x))}</View></View></View>;
+
+/** Cleo herself, for the things she says. */
+export const CleoFace = () => <View style={s.face}><View style={{ marginTop: 1, marginLeft: -6 }}><Svg xml={person({ ...CLEO, board: 0 })} w={52} h={68} /></View></View>;
+
+/* ---- stars, guests and ideas ---- */
+const STAR = 'M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.2L12 18l-6.4 3.500L7 14.3l-5.300-5 7.2-.9z';
+const OneStar = ({ on, size }: { on: boolean; size: number }) => <Svg w={size} h={size} xml={`<svg viewBox="0 0 24 24" fill="${on ? '#FFD23F' : '#fff'}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"><path d="${STAR}"/></svg>`} />;
+/** A row of five. With `pick` it's a question, without it's an answer. */
+export function Stars({ n, pick, big }: { n: number; pick?: (n: number) => void; big?: boolean }) {
+  if (!pick) return <View style={{ flexDirection: 'row', gap: 2, alignSelf: 'flex-start' }} accessible accessibilityRole="image" accessibilityLabel={`${n} out of 5 stars`}>{[1, 2, 3, 4, 5].map((i) => <OneStar key={i} on={i <= Math.round(n)} size={big ? 34 : 20} />)}</View>;
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', maxWidth: 320, width: '100%', alignSelf: 'center', marginVertical: 10 }} accessibilityRole="radiogroup" accessibilityLabel="Stars">{[1, 2, 3, 4, 5].map((i) => <Pressable key={i} onPress={() => pick(i)} accessibilityRole="radio" accessibilityState={{ checked: n === i }} accessibilityLabel={i === 1 ? '1 star' : `${i} stars`}
+    style={({ pressed }) => ({ width: 56, height: 56, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.88 : 1 }] })}><OneStar on={i <= n} size={46} /></Pressable>)}</View>;
+}
+/** A guest's photo, or a drawn person until there is one. */
+export const Portrait = ({ photo, name, id, big }: { photo: string; name: string; id: number; big?: boolean }) => { const w = big ? 120 : 56; return <View style={[st.portrait, { width: w, height: w, borderRadius: w / 2 }, big && { borderWidth: 3.5, marginBottom: 12 }]}>
+  {photo ? <Image source={{ uri: photoUrl(photo, !big) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel={name} /> : <View style={{ marginLeft: big ? -10 : -6, marginTop: 2 }}><Svg xml={person(lookFor(id + 5000))} w={w * 1.1} h={w * 1.43} /></View>}</View>; };
+/** The share buttons, two to a line. */
+export const Sites = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12 }}>{Children.map(children, (x) => x && <View style={{ flexGrow: 1, flexBasis: '44%', flexDirection: 'row' }}>{x}</View>)}</View>;
+/** Leaves Cleo, for the phone's browser or that site's own app. */
+export const OutLink = ({ href, children }: { href: string; children: ReactNode }) => <Pressable style={s.tap} hitSlop={6} onPress={() => Linking.openURL(href).catch(() => toast("Can't open that link"))} accessibilityRole="link"><Text style={[s.body, s.link]}>{children}</Text></Pressable>;
+/** Someone's suggestion as a sticky note. */
+export const IdeaCard = ({ text }: { text: string }) => <View style={{ marginHorizontal: 6, marginBottom: 16 }}><Shade /><View style={st.idea}><Text style={{ fontFamily: LOUD, color: INK, textAlign: 'center', letterSpacing: 0.6, fontSize: text.length > 90 ? 25 : text.length > 45 ? 31 : 38, lineHeight: text.length > 90 ? 29 : text.length > 45 ? 36 : 43 }}>{text}</Text></View></View>;
+/** The next card, peeking out from under this one. */
+export const Pile = ({ more, children }: { more: boolean; children: ReactNode }) => <View>{more && <View style={st.behind} />}{children}</View>;
+/** How many swiped right, as a bar with the number in it. */
+export const Votes = ({ up, down }: { up: number; down: number }) => { const all = up + down; return <View style={st.votes} accessible accessibilityLabel={`${up} for, ${down} against`}><View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${all ? (up / all) * 100 : 0}%`, backgroundColor: c.ready, borderRightWidth: all && up ? 2.5 : 0, borderColor: INK }} /><Text style={s.tag}>{up} yes</Text><Text style={s.tag}>{down} no</Text></View>; };
 
 /* ---- playful ---- */
 export const Stamps = ({ list }: { list: Stamp[] }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 }}>{list.map((x, i) => <View key={x.key} style={{ width: '33.3%', alignItems: 'center', paddingHorizontal: 4 }} accessible accessibilityLabel={`${x.title}: ${x.got ? 'got it' : x.how}`}>
@@ -150,6 +176,10 @@ export function CheerBtn({ total, left, send }: { total: number; left: number; s
 export const Peek = ({ mood = 'happy' as Mood }) => <Figure look={{ ...CLEO, board: 0 }} mood={mood} />;
 
 const st = StyleSheet.create({
+  portrait: { borderWidth: 2.5, borderColor: INK, backgroundColor: c.sand, overflow: 'hidden' },
+  idea: { minHeight: 290, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#FFD23F', borderWidth: 3.5, borderColor: INK, borderRadius: 22 },
+  behind: { position: 'absolute', left: 16, right: 4, top: 12, bottom: 8, backgroundColor: c.trouble, borderWidth: 3.5, borderColor: INK, borderRadius: 22, transform: [{ rotate: '3deg' }] },
+  votes: { height: 28, marginTop: 6, borderWidth: 2.5, borderColor: INK, borderRadius: 9, overflow: 'hidden', backgroundColor: '#fff', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 9 },
   poster: { aspectRatio: 0.75, borderWidth: 3.5, borderColor: INK, borderRadius: 22, overflow: 'hidden' },
   sticker: { position: 'absolute', left: 9, top: 9, backgroundColor: '#fff', borderWidth: 2.5, borderColor: INK, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 4, transform: [{ rotate: '-3deg' }] },
   stickerText: { fontFamily: fig(800), fontSize: 14, lineHeight: 17, color: INK },

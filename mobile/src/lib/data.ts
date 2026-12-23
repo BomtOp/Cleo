@@ -1,5 +1,7 @@
 import { type Api, ApiError, makeApi, makeHooks, makeKept, newKey, type Plan, type Queued, refresh, type Shift, startOver, toast } from '@cleo/shared';
+import { File, Paths } from 'expo-file-system';
 import { type Href, router, useFocusEffect } from 'expo-router';
+import * as Sharing from 'expo-sharing';
 import { useCallback } from 'react';
 import { AppState, Linking, Platform, Share, Vibration } from 'react-native';
 import { mutate } from 'swr';
@@ -132,3 +134,24 @@ export function ring(n: { title: string; link: string }) {
 }
 /** Messages show inside the app while it's open. There's no push when it's closed, so there's nothing to ask for. */
 export const useBuzz = (): { on: boolean; ask: () => void } | null => null;
+
+export const openOut = (url: string) => { Linking.openURL(url).catch(() => toast("Can't open that here")); };
+export const useSheet = () => Platform.OS !== 'web';
+/** Hand a picture to the phone's share sheet, which is the only way into an Instagram story. */
+export async function sharePicture(path: string, name: string, link: string) {
+  const url = `${site()}/api${path}`;
+  if (Platform.OS === 'web') return openOut(url);
+  try {
+    const file = await File.downloadFileAsync(url, new File(Paths.cache, `${name}.jpg`), { idempotent: true });
+    await Sharing.shareAsync(file.uri, { mimeType: 'image/jpeg', dialogTitle: link });
+  } catch {
+    toast("Couldn't get the picture. Try again");
+  }
+}
+export async function shareText(text: string, url: string) { await Share.share({ message: `${text} ${url}` }).catch(() => {}); }
+/** Phones copy from the share sheet, which is where people look for it. */
+export async function copy(text: string, said: string) {
+  if (Platform.OS !== 'web') return void Share.share({ message: text });
+  await navigator.clipboard?.writeText(text).catch(() => {});
+  toast(said);
+}

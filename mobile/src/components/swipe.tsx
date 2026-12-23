@@ -1,12 +1,14 @@
+import { INK, tokens } from '@cleo/shared';
 import { type ReactNode, useRef } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { runOnJS } from 'react-native-worklets';
 import { go, project } from '@/lib/spring';
+import { LOUD } from './ui';
 
-/** Flick right for yes, left for no. If the answer doesn't go through, the card comes back. */
-export function Swipe({ answer, children }: { answer: (yes: boolean) => Promise<unknown>; children: ReactNode }) {
+/** Flick right for yes, left for no. If the answer doesn't go through, the card comes back. `yes` and `no` are stamped on it as it moves. */
+export function Swipe({ answer, yes, no, children }: { answer: (yes: boolean) => Promise<unknown>; yes?: string; no?: string; children: ReactNode }) {
   const { width } = useWindowDimensions();
   const x = useSharedValue(0);
   const from = useSharedValue(0);
@@ -23,5 +25,15 @@ export function Swipe({ answer, children }: { answer: (yes: boolean) => Promise<
       runOnJS(say)(to > 0);
     });
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { rotate: `${x.value / 60}deg` }] }));
-  return <GestureDetector gesture={pan}><Animated.View style={style}>{children}</Animated.View></GestureDetector>;
+  const right = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, x.value / 90)) }));
+  const left = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, -x.value / 90)) }));
+  return <GestureDetector gesture={pan}><Animated.View style={style}>{children}
+    {!!yes && <Animated.View pointerEvents="none" style={[st.stamp, { left: 20, backgroundColor: tokens.color.ready, transform: [{ rotate: '-14deg' }] }, right]}><Text style={st.text}>{yes}</Text></Animated.View>}
+    {!!no && <Animated.View pointerEvents="none" style={[st.stamp, { right: 20, backgroundColor: tokens.color.trouble, transform: [{ rotate: '12deg' }] }, left]}><Text style={st.text}>{no}</Text></Animated.View>}
+  </Animated.View></GestureDetector>;
 }
+
+const st = StyleSheet.create({
+  stamp: { position: 'absolute', top: 22, zIndex: 3, borderWidth: 4, borderColor: INK, borderRadius: 14, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 2 },
+  text: { fontFamily: LOUD, fontSize: 36, lineHeight: 42, color: INK },
+});

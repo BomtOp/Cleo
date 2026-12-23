@@ -1,4 +1,4 @@
-import { type ApiError, CLEO, eventLinks, INK, type Look, type Mood, tokens, useLook } from '@cleo/shared';
+import { type ApiError, CLEO, eventMenu, INK, type Look, type Mood, myLinks, tokens, useLook } from '@cleo/shared';
 import { router, usePathname } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -8,7 +8,7 @@ import { SvgXml } from 'react-native-svg';
 import { ring, signOut, useEventHere, useLooks, useMe, useNews, useToast, waiting } from '@/lib/data';
 import { open } from '@/lib/route';
 import { isCalm, saveCalm } from '@/lib/spring';
-import { type Arms, Acts, Big, Btn, Card, Dots, Face, fig, Figure, Mark, Panel, s, Switch, TextBtn, Walker } from './ui';
+import { LOUD, type Arms, Acts, Big, Btn, Card, Dots, Face, fig, Figure, Mark, Panel, s, Switch, TextBtn, Walker } from './ui';
 
 const c = tokens.color;
 const ICONS = {
@@ -55,7 +55,7 @@ export function Bar({ event, club }: { event?: { id: number; name: string; my_ro
   const path = usePathname();
   const { top } = useSafeAreaInsets();
   const [calm, setCalm] = useState(isCalm());
-  const links: [string, string][] = menu === 'event' ? eventLinks(event!) : [['My shifts and profile', '/me'], ['My avatar', '/me/avatar'], ['My tickets', '/me/tickets'], ['All events', '/events'], ['All clubs', '/clubs'], ...(me && me.campus_role !== 'student' ? [['Approvals', '/approvals'] as [string, string]] : [])];
+  const groups: [string, [string, string][]][] = menu === 'event' ? eventMenu(event!) : [['', myLinks(me?.campus_role === 'student')]];
   const pick = event && event.my_role !== 'guest';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 58 }}>
@@ -70,7 +70,8 @@ export function Bar({ event, club }: { event?: { id: number; name: string; my_ro
       {menu !== '' && <Modal transparent animationType="fade" onRequestClose={() => setMenu('')}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenu('')} accessibilityLabel="Close menu" accessibilityRole="button" />
         <View style={[{ position: 'absolute', top: top + 62, width: 300, maxHeight: '75%' }, menu === 'event' ? { left: 20 } : { right: 20 }]}><Card style={{ paddingVertical: 8 }}><ScrollView style={{ maxHeight: 480 }}>
-          {links.map(([t, h], i) => <Pressable key={h} style={[st.item, i > 0 && s.rule]} onPress={() => { setMenu(''); if (path !== h) open(h); }} accessibilityRole="link"><Text style={[s.bold, path === h && s.link]}>{t}</Text></Pressable>)}
+          {groups.map(([title, links]) => <View key={title}>{!!title && <Text style={st.group} accessibilityRole="header">{title}</Text>}
+            {links.map(([t, h], i) => <Pressable key={h} style={[st.item, i > 0 && s.rule]} onPress={() => { setMenu(''); if (path !== h) open(h); }} accessibilityRole="link"><Text style={[s.bold, path === h && s.link]}>{t}</Text></Pressable>)}</View>)}
           {menu === 'me' && <><View style={s.rule}><Switch on={calm} set={(v) => { setCalm(v); saveCalm(v); }}>Less movement</Switch></View>
             <Pressable style={[st.item, s.rule]} onPress={() => { setMenu(''); signOut().then(() => router.replace('/signin')); }} accessibilityRole="button"><Text style={s.bold}>Sign out</Text></Pressable></>}
         </ScrollView></Card></View>
@@ -183,6 +184,7 @@ export const st = StyleSheet.create({
   barText: { fontFamily: fig(800), fontSize: 17, lineHeight: 22, color: INK },
   icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', right: 4, top: 4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: INK, backgroundColor: c.trouble, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  group: { fontFamily: LOUD, fontSize: 21, letterSpacing: 0.4, color: tokens.color.mute, marginTop: 12 },
   item: { minHeight: 48, justifyContent: 'center' },
   who: { fontFamily: fig(700), fontSize: 15, lineHeight: 18, color: INK, textAlign: 'center' },
   section: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 99, borderWidth: 2.5, borderColor: 'transparent' },
