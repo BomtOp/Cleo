@@ -101,3 +101,7 @@ export type Passport = {
   name: string; code: string; user_id: number; hours: number; events: number; verified_skills: string[];
   work: { title: string; criticality: string; team: string | null; event: string; starts_at: string; ends_at: string; checked_in: boolean }[];
 };
+/** A job someone could pick up themselves, or why they can't. */
+export type TaskOpen = Task & { why_not: string | null };
+/** Where someone is at a chosen moment, for the crew picture. */
+export type CrewSpot = { id: number; name: string; where: 'work' | 'free'; note?: string };
