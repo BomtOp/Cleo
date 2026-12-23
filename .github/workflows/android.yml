@@ -1,0 +1,29 @@
+name: Android app
+# Builds an installable file. Set the repository variable SITE_URL to the live address first;
+# without it the app asks for the address on the sign-in screen.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [mobile/**, shared/**, .github/workflows/android.yml]
+permissions: { contents: read }
+concurrency: { group: android, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: mobile
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+        working-directory: mobile/android
+      - uses: actions/upload-artifact@v4
+        with: { name: cleo-android, path: mobile/android/app/build/outputs/apk/release/app-release.apk, if-no-files-found: error }
