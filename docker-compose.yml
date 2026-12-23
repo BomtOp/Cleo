@@ -1,0 +1,16 @@
+# Everything on one machine: docker compose up --build, then open http://localhost:3000
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: cleo, POSTGRES_PASSWORD: cleo, POSTGRES_DB: cleo }
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck: { test: pg_isready -U cleo, interval: 3s, retries: 20 }
+  cleo:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgresql://cleo:cleo@db:5432/cleo
+      WEB_ORIGIN: http://localhost:3000
+    depends_on: { db: { condition: service_healthy } }
+volumes:
+  data:

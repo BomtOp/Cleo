@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+**/.venv
+**/.expo
+**/__pycache__
+**/.env*
+**/*.tsbuildinfo
+.git
+mobile/src
+mobile/assets
+docs
