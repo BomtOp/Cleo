@@ -3,6 +3,7 @@
 The constraints are the last line of defence against races: two requests can both pass
 the friendly check in Python, but only one can pass the constraint.
 """
+from fastapi.exceptions import RequestValidationError
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -48,6 +49,14 @@ def install(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def app_error(_: Request, exc: AppError):
         return JSONResponse({"code": exc.code, "message": exc.message, "detail": exc.detail}, exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_input(_: Request, exc: RequestValidationError):
+        """Our own checks already say what's wrong in plain words. The rest name the box to look at."""
+        e = exc.errors()[0]
+        box = next((str(x) for x in reversed(e["loc"]) if isinstance(x, str) and x not in ("body", "query", "path")), "").replace("_", " ")
+        message = e["msg"].removeprefix("Value error, ") if e["type"] == "value_error" else f"Something isn't right with “{box}”. Check it and try again." if box else "Something you typed isn't right. Check it and try again."
+        return JSONResponse({"code": "invalid", "message": message, "detail": {}}, 422)
 
     @app.exception_handler(IntegrityError)
     async def integrity_error(_: Request, exc: IntegrityError):

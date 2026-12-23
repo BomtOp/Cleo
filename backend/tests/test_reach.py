@@ -1,14 +1,18 @@
 """Shared links, reviews, Ask Cleo, the suggestion box, speakers, permissions and payments."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import func, select, update
 
 from app import worker
 from app.core.config import settings
 from app.core.db import now
+from app.main import app
 from app.models import Event, Extra, Payment, Registration, Review
 from app.services import answers
 
@@ -332,3 +336,22 @@ def test_extras_run_out_and_a_receipt_works_once(as_, db):
     after = ananya("GET", f"{FEST}/payments", 200)
     assert after["total"] == before - 249 == ananya("GET", f"{FEST}/budget", 200)["tickets"]
     assert db.scalar(select(func.count()).select_from(Extra)) == 3
+
+
+def test_being_allowed_to_bring_something_is_not_guessed(as_):
+    zoya = as_("zoya")
+    assert zoya("POST", f"{FEST}/ask", 200, json={"text": "Can I bring my pet iguana?"})["answer"] is None
+    assert "Water bottle" in zoya("POST", f"{FEST}/ask", 200, json={"text": "Can I bring a water bottle?"})["answer"]
+    assert "College ID" in zoya("POST", f"{FEST}/ask", 200, json={"text": "What should I bring?"})["answer"]
+
+
+def test_a_shared_link_has_a_picture():
+    client = TestClient(app)
+    for story, shape in ((False, (1200, 630)), (True, (1080, 1920))):
+        r = client.get(f"/public/events/campus-technology-fest-2027/card.jpg?story={story}")
+        assert r.status_code == 200 and Image.open(BytesIO(r.content)).size == shape
+    assert client.get("/public/events/campus-photo-walk/card.jpg").status_code == 404  # not approved, so not public
+
+
+def test_a_bad_link_says_what_is_wrong(as_):
+    assert "https://" in as_("ananya")("POST", f"{FEST}/speakers", 422, json={"name": "Someone", "links": ["javascript:alert(1)"]})["message"]
