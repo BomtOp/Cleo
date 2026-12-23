@@ -16,7 +16,8 @@
       "expo-secure-store",
       "expo-font",
       ["expo-splash-screen", { "image": "./assets/icon-front.png", "imageWidth": 180, "backgroundColor": "#FFF4DA" }],
-      ["expo-camera", { "cameraPermission": "Cleo uses the camera to scan tickets at the door.", "recordAudioAndroid": false }]
+      ["expo-camera", { "cameraPermission": "Cleo uses the camera to scan tickets at the door.", "recordAudioAndroid": false }],
+      ["expo-image-picker", { "photosPermission": "Cleo needs your photos so you can add one to an event.", "cameraPermission": "Cleo uses the camera to scan tickets and take event photos.", "microphonePermission": false }]
     ]
   }
 }

@@ -1,14 +1,14 @@
-import { type ApiError, CLEO, INK, type Look, lookFor, type Mood, type Notifications, tokens } from '@cleo/shared';
+import { type ApiError, CLEO, eventLinks, INK, type Look, type Mood, tokens, useLook } from '@cleo/shared';
 import { router, usePathname } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { signOut, useApi, useEventHere, useMe, useToast, waiting } from '@/lib/data';
+import { ring, signOut, useEventHere, useLooks, useMe, useNews, useToast, waiting } from '@/lib/data';
 import { open } from '@/lib/route';
 import { isCalm, saveCalm } from '@/lib/spring';
-import { type Arms, Acts, Big, Btn, Card, Dots, fig, Figure, Mark, Panel, s, Switch, TextBtn, Walker } from './ui';
+import { type Arms, Acts, Big, Btn, Card, Dots, Face, fig, Figure, Mark, Panel, s, Switch, TextBtn, Walker } from './ui';
 
 const c = tokens.color;
 const ICONS = {
@@ -19,7 +19,6 @@ const ICONS = {
   notes: '<path d="M6 3h16v22H6zM11 9h6M11 14h6"/>',
   ticket: '<path d="M3 8h22v4a3 3 0 000 5v4H3v-4a3 3 0 000-5zM17 8v13"/>',
   bell: '<path d="M4 21h20l-3-5v-5a7 7 0 00-14 0v5zM11 25h6"/>',
-  me: '<circle cx="14" cy="9" r="5"/><path d="M4 25c0-7 4-10 10-10s10 3 10 10"/>',
 };
 const Icon = ({ is, on, size = 26 }: { is: keyof typeof ICONS; on?: boolean; size?: number }) => <SvgXml width={size} height={size} xml={`<svg viewBox="0 0 28 28" fill="${on ? c.sand : 'none'}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${ICONS[is]}</svg>`} />;
 
@@ -51,17 +50,12 @@ export function Dock() {
 export function Bar({ event, club }: { event?: { id: number; name: string; my_role?: string }; club?: { id: number; name: string } }) {
   const [menu, setMenu] = useState<'' | 'event' | 'me'>('');
   const { data: me } = useMe();
-  const { data: news } = useApi<Notifications>(me ? '/notifications' : null);
+  useLooks(!!me);
+  const news = useNews(!!me, ring);
   const path = usePathname();
   const { top } = useSafeAreaInsets();
   const [calm, setCalm] = useState(isCalm());
-  const base = event && `/events/${event.id}`;
-  const manage = ['lead', 'organiser', 'faculty'].includes(event?.my_role ?? '');
-  const links: [string, string][] = menu === 'event' ? [
-    ['The quad', base!], ['Plan', `${base}/plan`], ['Programme', `${base}/schedule`], ['Map and crowds', `${base}/map`], ['Problems', `${base}/incidents`],
-    ...(event!.my_role !== 'faculty' ? [['Door check-in', `${base}/door`] as [string, string]] : []),
-    ...(manage ? [['Money', `${base}/money`], ['Risks', `${base}/risks`], ['Team and approval', `${base}/team`]] as [string, string][] : []),
-  ] : [['My shifts and profile', '/me'], ['My tickets', '/me/tickets'], ['All events', '/events'], ['All clubs', '/clubs'], ...(me && me.campus_role !== 'student' ? [['Approvals', '/approvals'] as [string, string]] : [])];
+  const links: [string, string][] = menu === 'event' ? eventLinks(event!) : [['My shifts and profile', '/me'], ['My avatar', '/me/avatar'], ['My tickets', '/me/tickets'], ['All events', '/events'], ['All clubs', '/clubs'], ...(me && me.campus_role !== 'student' ? [['Approvals', '/approvals'] as [string, string]] : [])];
   const pick = event && event.my_role !== 'guest';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 58 }}>
@@ -71,7 +65,7 @@ export function Bar({ event, club }: { event?: { id: number; name: string; my_ro
       </Pressable>
       {me && <>
         <Pressable style={st.icon} onPress={() => open('/inbox')} accessibilityRole="button" accessibilityLabel={`Messages, ${news?.unread ?? 0} new`}><Icon is="bell" size={28} />{!!news?.unread && <View style={st.count}><Text style={{ fontFamily: fig(800), fontSize: 12, lineHeight: 15, color: INK }}>{news.unread > 9 ? '9+' : news.unread}</Text></View>}</Pressable>
-        <Pressable style={st.icon} onPress={() => setMenu('me')} accessibilityRole="button" accessibilityLabel="You and settings"><Icon is="me" size={28} /></Pressable>
+        <Pressable style={st.icon} onPress={() => setMenu('me')} accessibilityRole="button" accessibilityLabel="You and settings"><Face id={me.id} /></Pressable>
       </>}
       {menu !== '' && <Modal transparent animationType="fade" onRequestClose={() => setMenu('')}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenu('')} accessibilityLabel="Close menu" accessibilityRole="button" />
@@ -86,7 +80,8 @@ export function Bar({ event, club }: { event?: { id: number; name: string; my_ro
 }
 
 /** Someone standing on the strip of ground. x is a percentage of its width. */
-export function Stander({ look, x, name, note, mood, wave, size = 0.9 }: { look: Look; x: number; name?: string; note?: string; mood?: Mood; wave?: boolean; size?: number }) {
+type StanderProps = { look: Look; x: number; name?: string; note?: string; mood?: Mood; wave?: boolean; size?: number };
+export function Stander({ look, x, name, note, mood, wave, size = 0.9 }: StanderProps) {
   return <>
     <View style={{ position: 'absolute', left: `${x}%`, marginLeft: -50, top: 136 - 126 * size, transformOrigin: '50% 0%', transform: [{ scale: size }] }}><Waver look={look} mood={mood} on={!!wave} /></View>
     {!!name && <View style={{ position: 'absolute', left: `${x}%`, marginLeft: -60, width: 120, top: 147 }}><Text style={st.who} numberOfLines={1}>{name}</Text>{!!note && <Text style={[st.who, { fontSize: 13 }]} numberOfLines={1}>{note}</Text>}</View>}
@@ -99,8 +94,10 @@ export function Waver({ look, mood, on, arms = 'wave' }: { look: Look; mood?: Mo
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return <Animated.View style={style}><Figure look={look} mood={mood} arms={on ? arms : 'down'} /></Animated.View>;
 }
+/** A real person, however they've chosen to look. */
+export const Person = ({ id, ...p }: Omit<StanderProps, 'look'> & { id: number }) => <Stander {...p} look={useLook(id)} />;
 export const Crowd = ({ people }: { people: { id: number; name: string; note?: string }[] }) => (
-  <Set>{people.slice(0, 5).map((p, i, all) => <Stander key={p.id} look={lookFor(p.id)} x={(100 / all.length) * (i + 0.5)} name={p.name.split(' ')[0]} note={p.note} wave={!i} size={all.length > 3 ? 0.75 : 0.9} />)}</Set>
+  <Set>{people.slice(0, 5).map((p, i, all) => <Person key={p.id} id={p.id} x={(100 / all.length) * (i + 0.5)} name={p.name.split(' ')[0]} note={p.note} wave={!i} size={all.length > 3 ? 0.75 : 0.9} />)}</Set>
 );
 /** The strip the characters stand on. */
 export const Set = ({ children }: { children: ReactNode }) => <View style={StyleSheet.absoluteFill}>{children}</View>;
@@ -138,23 +135,23 @@ export function Screen({ title, children, scene, height = 190, needs = [], bare,
   useEffect(() => { if (failed?.status === 401) router.replace({ pathname: '/signin', params: { next: path } }); }, [failed, path]);
   const head = failed ? (failed.offline ? "You're offline" : failed.status === 404 ? "Can't find that" : failed.status === 403 ? 'Not yours to open' : 'That went wrong') : loading ? 'One moment' : empty ? empty.title : title;
   const again = () => Promise.all(needs.map((n) => n.mutate()));
-  const h = failed || loading || empty ? 190 : height;
+  const h = failed || loading || empty ? 190 : height; // 0 leaves the strip out
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.paper }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: top + 6, paddingBottom: bare ? 40 + bottom : 130 + bottom }}
         refreshControl={<RefreshControl refreshing={pulling} tintColor={INK} onRefresh={() => { setPulling(true); again().finally(() => setPulling(false)); }} />}>
         <View style={st.wrap}><Bar event={event} club={club} /><Text style={s.h1} accessibilityRole="header" accessibilityLiveRegion="polite">{head}</Text></View>
-        <View style={{ height: h, marginTop: 8, overflow: 'hidden' }}>
+        {!!h && <View style={{ height: h, marginTop: 8, overflow: 'hidden' }}>
           <Dots w={width} h={h - 58} /><View style={st.earth} />
           <View style={{ flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' }}>{failed ? <Cleo mood="flat" wave={false} /> : loading ? <Walkers /> : empty ? <Cleo /> : scene ?? <Cleo />}</View>
-        </View>
+        </View>}
         <View style={[st.wrap, { gap: 24, paddingTop: 18 }]}>
           {failed ? <Panel><Big>{failed.message}</Big><Acts><Btn go onClick={again}>Try again</Btn><Btn small href={failed.offline ? '/signin' : '/'}>{failed.offline ? 'Server' : 'Home'}</Btn></Acts></Panel>
             : loading ? <Card><View accessibilityLabel="Loading" accessible>{([80, 62, 71, 50] as const).map((w) => <View key={w} style={{ width: `${w}%`, height: 16, borderRadius: 9, backgroundColor: c.line, marginVertical: 6 }} />)}</View></Card>
             : empty ? <Panel><Big>{empty.say}</Big>{empty.action && <Acts>{empty.action}</Acts>}</Panel>
             : <>
               {stale && <Stale />}
-              {tabs && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 }}>{tabs.map(([t, href]) => <Pressable key={href} style={[st.section, path === href && { backgroundColor: '#fff', borderColor: INK }]} onPress={() => path !== href && router.replace(href as '/')} accessibilityRole="tab" accessibilityState={{ selected: path === href }}><Text style={s.bold}>{t}</Text></Pressable>)}</View>}
+              {tabs && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 0, marginHorizontal: -6 }}>{tabs.map(([t, href]) => <Pressable key={href} style={[st.section, path === href && { backgroundColor: '#fff', borderColor: INK }]} onPress={() => path !== href && router.replace(href as '/')} accessibilityRole="tab" accessibilityState={{ selected: path === href }}><Text style={s.bold}>{t}</Text></Pressable>)}</View>}
               {children}
             </>}
         </View>
@@ -172,7 +169,7 @@ export function Toaster() {
   const [t, close] = useToast();
   const { bottom } = useSafeAreaInsets();
   if (!t) return null;
-  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, bottom: 112 + bottom, alignItems: 'center' }}><Card style={{ paddingVertical: 8, borderRadius: 18 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }} accessibilityLiveRegion="polite"><Text style={[s.bold, { flexShrink: 1, paddingVertical: 8 }]}>{t.text}</Text>{t.undo && <TextBtn onClick={() => { t.undo!(); close(); }}>Undo</TextBtn>}</View></Card></View>;
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, bottom: 112 + bottom, alignItems: 'center' }}><Card style={{ paddingVertical: 8, borderRadius: 18 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }} accessibilityLiveRegion="polite"><Text style={[s.bold, { flexShrink: 1, paddingVertical: 8 }]}>{t.text}</Text>{t.undo && <TextBtn onClick={() => { t.undo!(); close(); }}>{t.label}</TextBtn>}</View></Card></View>;
 }
 
 export const st = StyleSheet.create({

@@ -1,5 +1,5 @@
 /** The phone app's building blocks: the same names and props as the website's, so screens can be shared. */
-import { type Look, lookFor, mark, type Mood, person, pixel, type Status, tokens } from '@cleo/shared';
+import { type Look, mark, type Mood, person, pixel, type Status, tokens, useLook } from '@cleo/shared';
 import { useId as useReactId, Children, createContext, Fragment, isValidElement, memo, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, type StyleProp, StyleSheet, Text, TextInput, type TextStyle, View, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -36,7 +36,7 @@ const pose = (xml: string, arms: Arms) => {
 export const Figure = memo(function Figure({ look, mood = 'happy', arms = 'down' }: { look: Look; mood?: Mood; arms?: Arms }) {
   return <Svg xml={pose(person(look, mood), arms)} w={100} h={130} />;
 });
-export const Face = ({ id }: { id: number }) => <View style={s.face}><View style={{ marginTop: 1, marginLeft: -6 }}><Svg xml={person(lookFor(id))} w={52} h={68} /></View></View>;
+export const Face = ({ id }: { id: number }) => <View style={s.face}><View style={{ marginTop: 1, marginLeft: -6 }}><Svg xml={person(useLook(id))} w={52} h={68} /></View></View>;
 export const Walker = ({ colour, step = 0 }: { colour: string; step?: number }) => <Svg xml={pixel(colour).split('</svg>')[step] + '</svg>'} w={33} h={48} />;
 
 /* ---- text ---- */
