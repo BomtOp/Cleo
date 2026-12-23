@@ -89,6 +89,8 @@ export function Stander({ look, x, name, note, mood, wave, size = 0.9 }: { look:
 export const Crowd = ({ people }: { people: { id: number; name: string; note?: string }[] }) => (
   <div className="set">{people.slice(0, 5).map((p, i, all) => <Stander key={p.id} look={lookFor(p.id)} x={(100 / all.length) * (i + 0.5)} name={p.name.split(' ')[0]} note={p.note} wave={!i} size={all.length > 3 ? 0.75 : 0.9} />)}</div>
 );
+/** The strip the characters stand on. */
+export const Set = ({ children }: { children: ReactNode }) => <div className="set">{children}</div>;
 const Cleo = ({ mood = 'happy' as Mood, wave = true }) => <div className="set"><Stander look={{ ...CLEO, board: wave ? 0 : 1 }} x={14} mood={mood} wave={wave} size={0.95} /></div>;
 
 type Load = { data?: unknown; error?: ApiError; mutate: () => unknown };

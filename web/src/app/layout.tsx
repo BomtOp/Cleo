@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { Toaster } from '@/components/screen';
 import './globals.css';
 
@@ -22,5 +22,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FFF4DA' };
 
 export default function Layout({ children }: { children: ReactNode }) {
-  return <html lang="en" className={`${bangers.variable} ${figtree.variable}`}><body>{children}<Toaster /></body></html>;
+  return <html lang="en" className={`${bangers.variable} ${figtree.variable}`}><body><Suspense>{children}</Suspense><Toaster /></body></html>;
 }

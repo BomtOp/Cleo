@@ -29,11 +29,27 @@ export function useCurrentEvent(): EventOut | undefined {
   return mine?.find((e) => e.id === saved) ?? mine?.find((e) => e.status === 'live') ?? mine?.find((e) => !['closed', 'cancelled'].includes(e.status)) ?? mine?.at(-1);
 }
 
+export const remember = (eventId: number) => localStorage.setItem(KEY, String(eventId));
+
+/** The backend sets the sign-in cookie. Whatever the last person was looking at is forgotten. */
+export async function signIn(path: string, body?: unknown) {
+  await api.post(path, body);
+  localStorage.removeItem(KEY);
+  await mutate(() => true, undefined, { revalidate: true });
+}
+export const reload = (path: string) => { location.href = path; };
+export const printPage = () => print();
+/** Copy a link to one of our pages, or show it if the browser won't allow copying. */
+export async function share(path: string, said: string) {
+  const url = location.origin + path;
+  try { await navigator.clipboard.writeText(url); toast(said); } catch { prompt('Copy this link', url); }
+}
+
 /** Keep every open screen of an event up to date: the server says when its history grew. */
 export function useLive(eventId: number | undefined, on = true) {
   useEffect(() => {
     if (!eventId || !on) return;
-    localStorage.setItem(KEY, String(eventId));
+    remember(eventId);
     let latest: number | null = null;
     const source = new EventSource(`/api/events/${eventId}/stream`);
     source.onmessage = (m) => {
