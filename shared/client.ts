@@ -63,15 +63,24 @@ export function makeHooks(api: Api, store: Store, keep?: (path: string, data: un
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const running = useRef(false);
+    const saved = useRef(false);
+    const latest = useRef(0);
     const key = useRef(newKey());
+    // Once the change is saved and the screen has redrawn with it, the next button may be pressed,
+    // even while slower parts of the page are still loading.
+    useEffect(() => {
+      if (saved.current) saved.current = running.current = false;
+    });
     const act = useCallback(async <T,>(work: (key: string) => Promise<T>, done?: string | ((r: T) => void)): Promise<T | undefined> => {
       if (running.current) return;
       running.current = true;
+      const mine = ++latest.current;
       setBusy(true);
       setError('');
       try {
         const result = await work(key.current);
         key.current = newKey();
+        saved.current = true;
         await refresh();
         if ((result as Partial<Queued> | undefined)?.queued) toast(QUEUED);
         else if (typeof done === 'string') toast(done);
@@ -82,8 +91,10 @@ export function makeHooks(api: Api, store: Store, keep?: (path: string, data: un
         if (!(e as ApiError).offline) key.current = newKey();
         setError((e as Error).message);
       } finally {
-        running.current = false;
-        setBusy(false);
+        if (mine === latest.current) {
+          saved.current = running.current = false;
+          setBusy(false);
+        }
       }
     }, []);
     return { act, error, busy, clear: () => setError('') };
