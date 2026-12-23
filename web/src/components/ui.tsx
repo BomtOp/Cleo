@@ -54,7 +54,7 @@ export function Switch({ on, set, children, note, disabled }: { on: boolean; set
 }
 
 type FieldProps = { label: string; hint?: string; error?: string; value: string | number; set: (v: string) => void; type?: string; area?: boolean; options?: [string | number, string][];
-  placeholder?: string; min?: string | number; max?: string | number; maxLength?: number; required?: boolean; autoComplete?: string; inputMode?: 'numeric' };
+  placeholder?: string; min?: string | number; max?: string | number; minLength?: number; maxLength?: number; required?: boolean; autoComplete?: string; inputMode?: 'numeric' };
 export function Field({ label, hint, error, value, set, area, options, type = 'text', ...rest }: FieldProps) {
   const id = useId();
   const shared = { id, value, 'aria-invalid': !!error, 'aria-describedby': error ? `${id}e` : undefined, ...rest };

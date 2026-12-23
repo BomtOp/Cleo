@@ -301,3 +301,7 @@ mark{background:var(--sand);color:inherit;font-weight:700;padding:0 2px;border-r
 }
 .still *,.still *::before,.still *::after{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-weight:700;font-size:14.5px;margin-bottom:8px}.month span{min-height:34px;display:grid;place-items:center;border-radius:10px;border:var(--outline-fine) solid transparent}
+.month .ev{background:var(--ready);border-color:var(--ink)}.month .due{background:var(--trouble);border-radius:50%}.month .now{border-color:var(--ink)}
+@media print{.sky,.earth,.bar,.dock,.acts{display:none!important}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips .pick{min-height:44px;padding:6px 14px}input[type=checkbox]{width:24px;height:24px;accent-color:var(--ready)}
