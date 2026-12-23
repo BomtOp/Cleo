@@ -1,8 +1,9 @@
 'use client';
-import { away, type Candidates, type Choice, type Crew, first, gapTask, type Incident, type Overview, type Plan, quad, type QuadView, type RunItem, time, timeFull, worstIncident } from '@cleo/shared';
+import { type Alert, away, type Candidates, type Choice, type Crew, first, gapTask, type Incident, type Message, type Overview, type Plan, quad, type QuadView, type RunItem, time, timeFull, worstIncident } from '@cleo/shared';
 import { useEffect, useMemo, useState } from 'react';
+import { Alarms } from '@/components/fun';
 import { QuadFrame } from '@/components/quad-frame';
-import { Acts, Big, Btn, Mark, More, None, Oops, P, Panel, Row, Rows, Stack, Tag, TextLink, Time, Why } from '@/components/ui';
+import { Acts, Big, Btn, Face, Mark, More, None, Oops, P, Panel, Row, Rows, Stack, Tag, TextLink, Time, Why } from '@/components/ui';
 import { api, toast, useAct, useApi, useLive } from '@/lib/data';
 
 /** The home screen of an event: what's wrong, who can fix it, and what's next. */
@@ -12,17 +13,21 @@ export function QuadHome({ id }: { id: number }) {
   const plan = useApi<Plan>(`/events/${id}/plan`);
   const crew = useApi<Crew>(`/events/${id}/crew`);
   const items = useApi<RunItem[]>(`/events/${id}/schedule`);
+  const looks = useApi(`/looks`); // so people are drawn right the first time
   const incidentId = o.data && worstIncident(o.data);
   const incident = useApi<Incident>(incidentId ? `/incidents/${incidentId}` : null);
   const active = o.data && !['draft', 'closed', 'cancelled'].includes(o.data.event.status);
   const gap = active && plan.data && !incidentId ? gapTask(plan.data, o.data!.now) : undefined;
   const askFor = incident.data?.impacts[0]?.task_id ?? gap?.id;
   const can = useApi<Candidates>(manage && askFor ? `/events/${id}/tasks/${askFor}/candidates` : null);
+  const chat = useApi<Message[]>(`/events/${id}/chat`, 10000);
+  const alerts = useApi<Alert[]>(`/events/${id}/alerts`);
+  const lastSaid = (chat.data ?? []).slice(-2);
   useLive(id);
 
   const [picked, setPicked] = useState<string | null>(null);
   const { act, error, busy, clear } = useAct();
-  const reads = [o, plan, crew, items, ...(incidentId ? [incident] : [])];
+  const reads = [o, plan, crew, items, looks, ...(incidentId ? [incident] : [])];
   const failed = reads.find((r) => r.error && !r.data)?.error;
   const offline = reads.some((r) => r.error?.offline);
   const ready = reads.every((r) => r.data);
@@ -61,6 +66,9 @@ export function QuadHome({ id }: { id: number }) {
               {q!.mode === 'set' && ['wrap_up', 'closed'].includes(e!.status) && <Acts><Btn go href={`/events/${id}/notes`}>Open notes</Btn></Acts>}
             </>}>
       {q && !none && <Stack>
+          <Alarms list={alerts.data} />
+          <Panel title="Crew chat">{lastSaid.length ? <Rows>{lastSaid.map((m) => <Row key={m.id} lead={<Face id={m.user.id} />} title={first(m.user.name)} detail={m.text} />)}</Rows> : <None>Nobody has said anything yet.</None>}
+            <Acts><Btn href={`/events/${id}/chat`}>Open the chat</Btn>{manage && <Btn href={`/events/${id}/alerts`}>Tell everyone</Btn>}</Acts></Panel>
           <Panel title="Next up">{q.rows.length ? <Rows>{q.rows.map((r) => <Row key={r.key} lead={<Time>{time(r.at)}</Time>} title={r.title} detail={r.who} end={<Tag is={r.status}>{r.word}</Tag>} />)}</Rows> : <None>Nothing left on the list.</None>}</Panel>
           <Ready o={o.data!} />
           <Panel title="Just happened"><Rows>{o.data!.feed.slice(0, 5).map((f) => <Row key={f.id} title={f.summary} detail={`${f.actor}, ${away(f.at)}`} />)}</Rows><TextLink href={`/events/${id}/notes`}>Replay it all</TextLink></Panel>

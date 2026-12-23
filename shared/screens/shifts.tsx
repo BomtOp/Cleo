@@ -1,9 +1,9 @@
 'use client';
-import { away, first, lookFor, plural, type Passport, type Shift, status, time, timeFull, when } from '@cleo/shared';
+import { away, first, plural, type Passport, type Shift, status, time, timeFull, when } from '@cleo/shared';
 import { useState } from 'react';
 import { PeopleSearch } from '../parts/people-search';
 import { Swipe } from '@/components/swipe';
-import { Screen, Stander, Set } from '@/components/screen';
+import { Person, Screen, Set } from '@/components/screen';
 import { Acts, Big, Btn, Field, Flex, More, NameLink, Oops, P, Panel, Row, Rows, Small, Stack, Tag, TextLink, Why } from '@/components/ui';
 import { api, toast, useAct, useApi, useMe } from '@/lib/data';
 
@@ -22,7 +22,7 @@ export default function MyShifts() {
   const next = now[0] ?? later[0];
   const title = offers.length ? 'Can you do this?' : now.length ? "You're checked in" : later.length ? `Next: ${later[0].task.title}` : swaps.data?.length ? 'Can you swap?' : 'No shifts yet';
   return (
-    <Screen title={title} needs={[me, read, swaps, pass]} scene={me.data && <Set><Stander look={lookFor(me.data.id)} x={18} name={first(me.data.name)} wave={!!offers.length} /></Set>}>
+    <Screen title={title} needs={[me, read, swaps, pass]} scene={me.data && <Set><Person id={me.data.id} x={18} name={first(me.data.name)} wave={!!offers.length} /></Set>}>
       <Stack>
         {offers.map((s, i) => <Offer key={s.id} s={s} go={!i} />)}
         {swaps.data?.map((s) => <Panel key={s.id} title={`${first(s.from)} asks for a swap`}><Big>{s.task}, {time(s.starts_at)} to {timeFull(s.ends_at)}.</Big>{s.reason && <P>“{s.reason}”</P>}<Small>An organiser has the last word.</Small><Oops>{error}</Oops>
@@ -31,7 +31,7 @@ export default function MyShifts() {
         {!all.length && !swaps.data?.length && <Panel><Big>Say when you're free and what you're good at. Organisers will ask you.</Big><Acts><Btn go href="/me/profile">Set my hours</Btn></Acts></Panel>}
       </Stack>
       <Stack>
-        <Panel title="You"><Rows><Row title="Free times and skills" detail="What organisers see when they need someone" end={<TextLink href="/me/profile">Edit</TextLink>} /><Row title="Tickets" detail="Your QR for the door" end={<TextLink href="/me/tickets">Open</TextLink>} />
+        <Panel title="You"><Rows><Row title="Your avatar" detail="Hair, clothes and a silly hat if you like" end={<TextLink href="/me/avatar">Dress up</TextLink>} /><Row title="Free times and skills" detail="What organisers see when they need someone" end={<TextLink href="/me/profile">Edit</TextLink>} /><Row title="Tickets" detail="Your QR for the door" end={<TextLink href="/me/tickets">Open</TextLink>} />
           <Row title={pass.data?.events ? `${plural(pass.data.events, 'event')}, ${pass.data.hours} hours` : 'Your record'} detail="Proof of what you've done, for your CV" end={<TextLink href="/me/passport">Open</TextLink>} /></Rows></Panel>
       </Stack>
     </Screen>
@@ -56,7 +56,7 @@ function Mine({ s, go }: { s: Shift; go: boolean }) {
   const job = (to: string, said: string, reason = '') => act(() => api.post(`/events/${s.event.id}/tasks/${s.task.id}/status`, { to, reason }), said);
   return <Panel title={<Flex>{s.task.title} <Tag is={mark}>{word}</Tag></Flex>}>
     <Big>{when(s.starts_at)} to {timeFull(s.ends_at)}.</Big><P><NameLink href={`/events/${s.event.id}`}>{s.event.name}</NameLink>{s.task.team && `, ${s.task.team} team`}. {s.task.description}</P>
-    {here && <Small>You checked in {away(s.checked_in_at!)}.</Small>}<Oops>{error}</Oops>
+    {here && <Small>You checked in {away(s.checked_in_at!)}.</Small>}<TextLink href={`/events/${s.event.id}/chat`}>Crew chat</TextLink><Oops>{error}</Oops>
     {!here ? <Acts><Btn go={go} busy={busy} onClick={() => act(() => api.post(`/shifts/${s.id}/check-in`), "They can see you're here")}>I'm here</Btn></Acts>
       : <Acts>{s.task.status === 'in_progress' ? <Btn go={go} busy={busy} onClick={() => job('completed', 'Done. Nice work')}>It's done</Btn> : ['accepted', 'blocked', 'reopened'].includes(s.task.status) && <Btn go={go} busy={busy} onClick={() => job('in_progress', 'Under way')}>Start the job</Btn>}</Acts>}
     {here && s.task.status === 'in_progress' && <More label="I'm stuck"><Field label="What's stopping you?" value={why} set={setWhy} maxLength={300} /><Acts><Btn disabled={!why.trim()} onClick={() => job('blocked', 'The organisers know', why)}>Tell them</Btn></Acts></More>}
