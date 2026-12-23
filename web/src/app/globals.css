@@ -308,8 +308,8 @@ mark{background:var(--sand);color:inherit;font-weight:700;padding:0 2px;border-r
 .rows .why li,.rows .rows li{padding-inline:0}.rows .why li{display:grid;grid-template-columns:20px 1fr;gap:9px;border:0;padding:0;align-items:start}.rows .why{margin:0 0 6px}
 .under>.more{margin:0;border:0}.under .rows{margin:0}
 .pole{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding:0 3px}.pole.tight{font-size:12px}
-.map{aspect-ratio:1}.zone{min-width:68px;min-height:44px;font-size:12px;overflow:visible}.zone .mark{width:16px;height:16px;flex:none}
+.map{aspect-ratio:1}.zone{min-width:68px;min-height:44px;font-size:12px;overflow:visible}.zone .mark{position:absolute;left:-10px;top:-10px}
 @media(min-width:800px){.map{aspect-ratio:4/3}.zone{font-size:14px}}
-.zone{overflow-wrap:anywhere}.nums{margin-bottom:12px}
+.nums{margin-bottom:12px}
 .links{display:flex;gap:18px;flex-wrap:wrap}.again{margin-top:20px}.note{display:block;margin-top:8px}.under>.note,.stack>.note{margin-top:0}.code{text-align:center;font-weight:800;letter-spacing:.04em;overflow-wrap:anywhere}
 .chips .chip{min-height:44px}

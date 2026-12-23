@@ -26,7 +26,7 @@ export function VenueMap({ zones, chosen, choose, edit, move }: Props) {
   return <div className="map" ref={box}>{zones.map((z) => {
     const p = held?.id === z.id ? held : z;
     return <button key={z.id} type="button" className={`zone ${z.mark === 'bad' ? 'bad' : ''}`} aria-pressed={chosen === z.id} style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${z.w}%`, height: `${z.h}%`, cursor: edit ? 'grab' : 'pointer' }} onPointerDown={(e) => grab(e, z)} onClick={() => choose(z.id)}>
-      <span style={{ display: 'flex', gap: 5 }}><Mark is={z.mark} />{z.name}</span>{z.crowd?.count != null && <i style={{ '--f': `${Math.min(100, (z.crowd.count / z.crowd.capacity) * 100)}%` } as CSSProperties} />}
+      <Mark is={z.mark} /><span>{z.name}</span>{z.crowd?.count != null && <i style={{ '--f': `${Math.min(100, (z.crowd.count / z.crowd.capacity) * 100)}%` } as CSSProperties} />}
     </button>;
   })}</div>;
 }
