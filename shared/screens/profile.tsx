@@ -1,6 +1,7 @@
 'use client';
-import { type Profile, when } from '@cleo/shared';
+import { type Handles, type Profile, when } from '@cleo/shared';
 import { useState } from 'react';
+import { HandlesForm } from '../parts/handles';
 import { Screen } from '@/components/screen';
 import { Acts, Btn, Chips, Field, fromLocal, H2, None, Oops, Pair, Panel, Row, Rows, Small, Stack, Switch, TextBtn, toLocal } from '@/components/ui';
 import { api, useAct, useApi } from '@/lib/data';
@@ -11,7 +12,8 @@ const TEAMS = ['Stage', 'Sound', 'Registration', 'Hospitality', 'Logistics', 'Me
 export default function ProfilePage() {
   const read = useApi<Profile>('/me/profile');
   const skills = useApi<{ id: number; name: string; needs_verification: boolean }[]>('/skills');
-  return <Screen title="What you bring" needs={[read, skills]}>{read.data && skills.data && <Editor p={read.data} skills={skills.data} />}</Screen>;
+  const handles = useApi<Handles>('/me/handles');
+  return <Screen title="What you bring" needs={[read, skills, handles]}>{read.data && skills.data && handles.data && <><Editor p={read.data} skills={skills.data} /><Panel title="Your social pages"><HandlesForm start={handles.data} save={(h) => api.put('/me/handles', { handles: h })} note="Just the name, never a password. Your squad sees them, and those sites come first when you share. Cleo can't post for you." /></Panel></>}</Screen>;
 }
 
 function Editor({ p, skills }: { p: Profile; skills: { id: number; name: string; needs_verification: boolean }[] }) {

@@ -28,7 +28,7 @@ export default function CampusHome() {
         <Stack>
           <Panel title={c.events.length ? 'Fancy one of those?' : "What's on"}>{c.events.length ? <Big>Flick through them all and grab a seat.</Big> : <None>Nothing planned yet. New events show up here once they're approved.</None>}
             <Acts>{leads && <Btn small href="/events/new">Plan one</Btn>}<Btn go={!mine} href="/events">See what's on</Btn></Acts></Panel>
-          <Panel title="News from the clubs">{c.news.length ? <Rows>{c.news.map((n) => <Row key={n.id} title={n.title} detail={<>{n.body}<Br /><NameLink href={`/clubs/${n.club.id}`}>{n.club.name}</NameLink>, {away(n.created_at)}</>} />)}</Rows> : <None>No news yet.</None>}</Panel>
+          <Panel title="News from the clubs">{c.news.length ? <Rows>{c.news.map((n) => <Row key={n.id} title={n.title} detail={<>{n.body}<Br /><NameLink href={`/clubs/${n.club.id}`}>{n.club.name}</NameLink>, {away(n.created_at)}</>} end={n.is_public && <TextLink href={`/n/${n.id}`}>Share</TextLink>} />)}</Rows> : <None>No news yet.</None>}</Panel>
           <Panel title="Campus in numbers"><Nums items={[[c.clubs.length, c.clubs.length === 1 ? 'club' : 'clubs'], [c.people, 'people in clubs'], [c.events.length, 'events ahead'], [c.clubs.filter((x) => x.recruiting).length, 'taking people']]} /></Panel>
         </Stack>
       </>}

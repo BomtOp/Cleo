@@ -2,9 +2,11 @@
 import { away, cap, type Club, date, plural, status } from '@cleo/shared';
 import { useState } from 'react';
 import { atLeast, ClubScreen } from '../parts/club-screen';
+import { HandlesForm } from '../parts/handles';
 import { PeopleSearch } from '../parts/people-search';
+import { Elsewhere } from '../parts/share';
 import { Crowd } from '@/components/screen';
-import { Acts, Big, Br, Btn, Face, Field, Form, Good, H2, More, NameLink, None, Oops, P, Panel, Row, Rows, Sk, Small, Stack, Submit, Switch, Tag, TextBtn } from '@/components/ui';
+import { Acts, Big, Br, Btn, Face, Field, Form, Good, H2, More, NameLink, None, Oops, P, Panel, Row, Rows, Sk, Small, Stack, Submit, Switch, Tag, TextBtn, TextLink } from '@/components/ui';
 import { api, useAct, useApi, useClub, useMe } from '@/lib/data';
 import { useId } from '@/lib/route';
 
@@ -24,17 +26,18 @@ export default function ClubPage() {
     <ClubScreen club={c} title={c?.name ?? ''} needs={[read, me]} scene={c?.runs_it.length ? <Crowd people={(c.members ?? c.runs_it).map((m) => ({ id: m.user_id, name: m.name, note: cap(m.role) }))} /> : undefined}>
       {c && <>
         <Stack>
-          <Panel><Big>{c.tagline || 'No tagline yet.'}</Big>{!!c.about && <P>{c.about}</P>}
+          <Panel><Big>{c.tagline || 'No tagline yet.'}</Big>{!!c.about && <P>{c.about}</P>}<Elsewhere handles={c.handles} />
             <Rows>{!!c.meets && <Row title="Meets" detail={c.meets} />}<Row title={plural(c.member_count, 'member')} detail={c.runs_it.length ? `Run by ${c.runs_it.map((r) => r.name).join(' and ')}` : 'Nobody runs it right now'} /></Rows>
             {!c.my_role && c.drives.map((d) => <Apply key={d.id} club={c.id} drive={d} />)}
             {!c.my_role && !c.drives.length && <None>They aren't taking new people right now.</None>}
             {lead && <Acts><Btn go href={`/events/new?club=${c.id}`}>Plan an event</Btn></Acts>}
             {!c.my_role && <More label="Ask them something"><Ask club={c.id} /></More>}
-            {lead && <More label="Change what the campus sees"><ClubFace key={c.id} club={c} /></More>}</Panel>
+            {lead && <More label="Change what the campus sees"><ClubFace key={c.id} club={c} /></More>}
+            {lead && <More label="Your social pages"><HandlesForm start={c.handles} save={(handles) => api.patch(`/clubs/${c.id}`, { handles })} note="They show on your page, and get tagged when people share your events." /></More>}</Panel>
           <Panel title="Events">{upcoming.length ? <Rows>{upcoming.map(event)}</Rows> : <None>Nothing coming up.</None>}{!!past.length && <More label={`${past.length} earlier`}><Rows>{past.map(event)}</Rows></More>}</Panel>
           <Panel title="News">
-            {c.announcements.length ? <Rows>{c.announcements.map((a) => <Row key={a.id} title={a.title} detail={<>{a.body}<Br />{a.author}, {away(a.created_at)}{c.my_role && !a.is_public && '. Members only'}</>} />)}</Rows> : <None>No news yet.</None>}
-            {lead && <More label="Tell everyone something"><Announce id={id} /></More>}</Panel>
+            {c.announcements.length ? <Rows>{c.announcements.map((a) => <Row key={a.id} title={a.title} detail={<>{a.body}<Br />{a.author}, {away(a.created_at)}{c.my_role && !a.is_public && '. Members only'}</>} end={a.is_public && <TextLink href={`/n/${a.id}`}>Share</TextLink>} />)}</Rows> : <None>No news yet.</None>}
+            {lead && <More label="Tell everyone something"><Announce id={id} events={upcoming.filter((e) => ['approved', 'live'].includes(e.status))} /></More>}</Panel>
         </Stack>
         {c.members && <Stack>
           <Panel title={plural(c.members.length, 'member')}>
@@ -82,12 +85,14 @@ function ClubFace({ club }: { club: Club }) {
     <Field label="When and where you meet" value={f.meets} set={(meets) => setF({ ...f, meets })} maxLength={140} />
     <Oops>{error}</Oops><Acts><Submit busy={busy}>Save</Submit></Acts></Form>;
 }
-function Announce({ id }: { id: number }) {
-  const [f, setF] = useState({ title: '', body: '', needs_ack: false, is_public: false });
+function Announce({ id, events }: { id: number; events: Club['events'] }) {
+  const start = { title: '', body: '', needs_ack: false, is_public: false, event_id: '' };
+  const [f, setF] = useState(start);
   const { act, error, busy } = useAct();
-  return <Form submit={() => { act((key) => api.post(`/clubs/${id}/announcements`, f, key), 'Everyone in the club has been told').then((r) => r && setF({ title: '', body: '', needs_ack: false, is_public: false })); }}>
+  return <Form submit={() => { act((key) => api.post(`/clubs/${id}/announcements`, { ...f, event_id: Number(f.event_id) || null }, key), 'Everyone in the club has been told').then((r) => r && setF(start)); }}>
     <Field label="Headline" value={f.title} set={(title) => setF({ ...f, title })} required minLength={2} maxLength={120} /><Field label="Details" area value={f.body} set={(body) => setF({ ...f, body })} maxLength={2000} />
-    <Switch on={f.is_public} set={(is_public) => setF({ ...f, is_public })} note="It shows on the campus home">Tell the whole campus</Switch>
+    {!!events.length && <Field label="Is it about an event?" value={f.event_id} set={(event_id) => setF({ ...f, event_id })} options={[['', 'No'], ...events.map((e): [number, string] => [e.id, e.name])]} hint="Then anyone who shares it brings people to that event." />}
+    <Switch on={f.is_public} set={(is_public) => setF({ ...f, is_public })} note="It shows on the campus home, and anyone can share it">Tell the whole campus</Switch>
     <Switch on={f.needs_ack} set={(needs_ack) => setF({ ...f, needs_ack })}>Ask them to say they've read it</Switch>
     <Oops>{error}</Oops><Acts><Submit busy={busy}>Tell the club</Submit></Acts></Form>;
 }
