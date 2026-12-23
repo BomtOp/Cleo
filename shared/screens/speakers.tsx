@@ -23,7 +23,7 @@ export default function Speakers() {
       <Stack>{list.slice(0, half).map(card)}</Stack>
       <Stack>
         {list.slice(half).map(card)}
-        <Panel title="Live Q&A & polls"><Small>Ask a speaker a question, upvote others, or vote in live session polls.</Small><Acts><Btn go href={`/events/${id}/qa`}>Open Live Q&A</Btn></Acts></Panel>
+        <Panel title="Live Q&A & polls"><Small>Ask a speaker a question, upvote others, or vote in live session polls.</Small><Acts><Btn href={`/events/${id}/qa`}>Open Live Q&A</Btn></Acts></Panel>
         {manage && <Panel title="Add someone"><Editor id={id} run={run.data ?? []} /></Panel>}
       </Stack>
     </Screen>

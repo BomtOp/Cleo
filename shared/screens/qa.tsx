@@ -1,5 +1,5 @@
 'use client';
-import type { QaBoard } from '@cleo/shared';
+import { guestTabs, type QaBoard } from '@cleo/shared';
 import { useState } from 'react';
 import { Screen } from '@/components/screen';
 import { Acts, Big, Btn, Chips, Field, Flex, Form, None, Oops, P, Panel, Row, Rows, Small, Stack, Submit, Tag, TextBtn } from '@/components/ui';
@@ -10,7 +10,7 @@ import { useId } from '@/lib/route';
 export default function LiveQa() {
   const id = useId();
   const event = useEvent(id);
-  const read = useApi<QaBoard>(`/events/${id}/qa`);
+  const read = useApi<QaBoard>(`/events/${id}/qa`, 4000);
   const [text, setText] = useState('');
   const [speakerId, setSpeakerId] = useState<string>('');
   const [pollQ, setPollQ] = useState('');
@@ -18,6 +18,7 @@ export default function LiveQa() {
   const { act, error, busy } = useAct();
 
   const data = read.data;
+  const on = ['approved', 'live'].includes(event.data?.status ?? '');
   const ask = () => {
     if (!text.trim()) return;
     act(
@@ -35,9 +36,10 @@ export default function LiveQa() {
   };
 
   return (
-    <Screen title="Live Q&A and polls" event={event.data} needs={[event, read]}>
+    <Screen title="Live Q&A and polls" event={event.data} needs={[event, read]} height={0} tabs={event.data?.my_role === 'guest' ? guestTabs(id) : undefined}>
       <Stack>
-        <Panel title="Ask the speaker">
+        {!on && <None>This event is over, so questions and polls are closed.</None>}
+        {on && <Panel title="Ask the speaker">
           <Form submit={ask}>
             {!!data?.speakers.length && (
               <Field
@@ -51,7 +53,7 @@ export default function LiveQa() {
             <Oops>{error}</Oops>
             <Acts><Submit go busy={busy}>Send question</Submit></Acts>
           </Form>
-        </Panel>
+        </Panel>}
 
         <Panel title="Audience questions">
           {data?.questions.length ? (
@@ -63,11 +65,12 @@ export default function LiveQa() {
                   detail={`${q.by}${q.speaker_name ? ` · for ${q.speaker_name}` : ''}`}
                   end={
                     <Acts>
-                      <Btn small go={q.my_vote} onClick={() => act(() => api.post(`/events/${id}/qa/questions/${q.id}/vote`))}>
-                        ▲ {q.votes}
+                      <Btn small onClick={() => act(() => api.post(`/events/${id}/qa/questions/${q.id}/vote`))}>
+                        ▲ {q.votes}{q.my_vote && ' ✓'}
                       </Btn>
                       {data.can_manage && q.status !== 'live' && <TextBtn onClick={() => act(() => api.post(`/events/${id}/qa/questions/${q.id}/status`, { status: 'live' }), 'Marked on stage')}>Put live</TextBtn>}
                       {data.can_manage && q.status !== 'answered' && <TextBtn onClick={() => act(() => api.post(`/events/${id}/qa/questions/${q.id}/status`, { status: 'answered' }), 'Marked answered')}>Answered</TextBtn>}
+                      {(data.can_manage || q.mine) && <TextBtn onClick={() => act(() => api.del(`/events/${id}/qa/questions/${q.id}`), 'Removed')}>Remove</TextBtn>}
                     </Acts>
                   }
                 />
@@ -104,12 +107,12 @@ export default function LiveQa() {
           ) : <None>No live polls running right now.</None>}
         </Panel>
 
-        {data?.can_manage && (
+        {on && data?.can_manage && (
           <Panel title="Start a live poll">
             <Form submit={addPoll}>
               <Field label="Question" value={pollQ} set={setPollQ} required minLength={4} maxLength={160} placeholder="Which topic should we go deeper on?" />
               <Field label="Choices (one per line, 2 to 6)" area value={pollOpts} set={setPollOpts} required placeholder={"Option A\nOption B\nOption C"} />
-              <P>Attendees can tap to vote and see results update live.</P>
+              <P>People tap to vote and see the split straight away.</P>
               <Acts><Submit busy={busy}>Launch poll</Submit></Acts>
             </Form>
           </Panel>

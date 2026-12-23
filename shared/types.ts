@@ -177,7 +177,7 @@ export type Payment = {
 export type Extra = { id: number; name: string; price: number; left: number; on_sale: boolean; stock?: number };
 export type LiveQuestion = {
   id: number; speaker_id: number | null; speaker_name: string | null; text: string; status: 'open' | 'live' | 'answered';
-  by: string; user_id: number; votes: number; my_vote: boolean; created_at: string;
+  by: string; mine: boolean; votes: number; my_vote: boolean; created_at: string;
 };
 export type LivePoll = {
   id: number; question: string; options: string[]; counts: number[]; total_votes: number; my_vote: number | null; closed: boolean; created_at: string;
