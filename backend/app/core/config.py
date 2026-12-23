@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     # Demo mode adds one-tap demo logins, Chaos Lab and the reset button.
     demo_mode: bool = True
     run_worker: bool = True
+    campus_tz: str = "Asia/Kolkata"  # for times written into sentences; screens use the reader's own zone
+    # Optional. With a key, Ask Cleo answers through Claude; without one it matches words.
+    anthropic_api_key: str = ""
     # Without SMTP settings, email notifications are recorded as "skipped", never as sent.
     smtp_host: str = ""
     smtp_port: int = 587
