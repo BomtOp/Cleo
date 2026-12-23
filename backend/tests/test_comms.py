@@ -1,4 +1,14 @@
 """Tests for targeted broadcasts, Web Push subscriptions, live Q&A/polls, shift handover notes, and calendar/WhatsApp exports."""
+import base64
+import os
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from sqlalchemy import select
+
+from app.models import Notification, PushSubscription, User
+from app.services import push
 
 
 def _fest(ananya):
@@ -6,7 +16,7 @@ def _fest(ananya):
 
 
 def test_targeted_broadcast_read_receipts_and_ping(as_):
-    ananya, zoya, dev = as_("ananya"), as_("zoya"), as_("dev")
+    ananya, zoya, kavya = as_("ananya"), as_("zoya"), as_("kavya")
     e = _fest(ananya)
 
     # Ananya sends a crew-only broadcast
@@ -26,8 +36,8 @@ def test_targeted_broadcast_read_receipts_and_ping(as_):
     assert a["acked_count"] == 1  # sender auto-acked
     assert len(a["unacked"]) == a["total_recipients"] - 1
 
-    # Dev (crew) acknowledges
-    dev("POST", f"/events/{e['id']}/alerts/{alert_id}/ack", 200)
+    # Kavya (crew) acknowledges
+    kavya("POST", f"/events/{e['id']}/alerts/{alert_id}/ack", 200)
     alerts_after = ananya("GET", f"/events/{e['id']}/alerts", 200)
     a2 = next(x for x in alerts_after if x["id"] == alert_id)
     assert a2["acked_count"] == 2
@@ -42,19 +52,19 @@ def test_targeted_broadcast_read_receipts_and_ping(as_):
 
 def test_web_push_subscription_lifecycle(as_):
     zoya = as_("zoya")
-    pk = zoya("GET", "/push/public-key", 200)
-    assert "enabled" in pk
+    pk = zoya("GET", "/push/public-key", 200)["public_key"]
+    assert len(pk) == 87 and zoya("GET", "/push/public-key", 200)["public_key"] == pk  # made once, then kept
 
     assert zoya("GET", "/push/status", 200)["subscribed"] is False
     sub = {
-        "endpoint": "https://push.example.test/sub/1234567890",
+        "endpoint": "https://fcm.googleapis.com/fcm/send/1234567890",
         "p256dh": "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U",
         "auth": "tBHItJI5svbpez7KI4CCXg",
     }
     zoya("POST", "/push/subscribe", 201, json=sub)
     assert zoya("GET", "/push/status", 200)["subscribed"] is True
 
-    zoya("DELETE", "/push/subscribe", 200, json={"endpoint": sub["endpoint"]})
+    zoya("POST", "/push/unsubscribe", 200, json={"endpoint": sub["endpoint"]})
     assert zoya("GET", "/push/status", 200)["subscribed"] is False
 
 
@@ -136,3 +146,139 @@ def test_calendar_ics_and_whatsapp_summary(as_):
     wa = guest("GET", f"/public/events/{e['slug']}/whatsapp", 200)
     assert f"*{e['name']}*" in wa["text"]
     assert f"/e/{e['slug']}" in wa["text"]
+
+
+# ---- who can read a message
+
+@pytest.mark.parametrize("audience, readers", [
+    ("organisers", {"ananya"}), ("crew", {"ananya", "kavya"}), ("everyone", {"ananya", "kavya", "zoya", None})])
+def test_a_message_is_only_shown_to_its_group(as_, audience, readers):
+    ananya = as_("ananya")
+    e = _fest(ananya)
+    ananya("POST", f"/events/{e['id']}/alerts", 201, json={"kind": "news", "audience": audience, "title": "The cash box is short"})
+    for name in ("ananya", "kavya", "zoya", None):
+        path = f"/events/{e['id']}/alerts" if name else f"/public/events/{e['slug']}"
+        seen = as_(name)("GET", path, 200)
+        assert any(a["title"] == "The cash box is short" for a in (seen if name else seen["alerts"])) == (name in readers), name
+
+
+def test_only_organisers_see_who_has_not_answered(as_):
+    ananya, kavya = as_("ananya"), as_("kavya")
+    e = _fest(ananya)
+    ananya("POST", f"/events/{e['id']}/alerts", 201, json={"kind": "news", "audience": "crew", "title": "Sound check at four"})
+    assert "unacked" in ananya("GET", f"/events/{e['id']}/alerts", 200)[0]
+    assert not {"unacked", "audience", "acked_count"} & kavya("GET", f"/events/{e['id']}/alerts", 200)[0].keys()
+
+
+def test_a_private_message_is_not_quoted_in_the_history(as_):
+    ananya, kavya = as_("ananya"), as_("kavya")
+    e = _fest(ananya)
+    ananya("POST", f"/events/{e['id']}/alerts", 201, json={"kind": "news", "audience": "organisers", "title": "The cash box is short"})
+    assert "cash box" not in kavya("GET", f"/events/{e['id']}/replay").text
+
+
+def test_someone_outside_the_group_cannot_confirm(as_):
+    ananya, zoya = as_("ananya"), as_("zoya")
+    e = _fest(ananya)
+    a = ananya("POST", f"/events/{e['id']}/alerts", 201, json={"kind": "news", "audience": "organisers", "title": "Short meeting"})["id"]
+    zoya("POST", f"/events/{e['id']}/alerts/{a}/ack", 404)
+
+
+def test_one_team_can_be_told(as_):
+    ananya = as_("ananya")
+    e = _fest(ananya)
+    teams = ananya("GET", f"/events/{e['id']}/alerts/teams", 200)
+    assert "Stage" in teams
+    ananya("POST", f"/events/{e['id']}/alerts", 201, json={"kind": "news", "audience": "team:Stage", "title": "Curtain at five"})
+    a = ananya("GET", f"/events/{e['id']}/alerts", 200)[0]
+    assert a["title"] == "Curtain at five" and 0 < a["total_recipients"] < 10
+
+
+def test_an_empty_group_is_refused(as_):
+    ananya = as_("ananya")
+    e = _fest(ananya)
+    ananya("POST", f"/events/{e['id']}/alerts", 409, json={"kind": "news", "audience": "team:Nobody", "title": "Anyone there"})
+
+
+def test_got_it_in_the_inbox_counts_and_settles_reminders(as_):
+    ananya, kavya = as_("ananya"), as_("kavya")
+    e = _fest(ananya)
+    a = ananya("POST", f"/events/{e['id']}/alerts", 201, json={"kind": "news", "audience": "crew", "title": "Sound check at four"})["id"]
+    before = ananya("GET", f"/events/{e['id']}/alerts", 200)[0]
+    ananya("POST", f"/events/{e['id']}/alerts/{a}/ping", 200)
+    about = lambda: [n for n in kavya("GET", "/notifications", 200)["items"] if "Sound check" in n["title"]]
+    assert len(about()) == 2 and all(n["needs_ack"] and not n["acked_at"] for n in about())
+    kavya("POST", f"/notifications/{about()[0]['id']}/ack", 200)
+    assert all(n["acked_at"] for n in about())
+    after = ananya("GET", f"/events/{e['id']}/alerts", 200)[0]
+    assert after["acked_count"] == before["acked_count"] + 1
+    assert ananya("POST", f"/events/{e['id']}/alerts/{a}/ping", 200)["pinged"] == len(after["unacked"])
+
+
+def test_news_for_everyone_asks_nobody_to_confirm(as_):
+    ananya = as_("ananya")
+    e = _fest(ananya)
+    ananya("POST", f"/events/{e['id']}/alerts", 201, json={"kind": "news", "title": "Lunch is served"})
+    assert ananya("GET", f"/events/{e['id']}/alerts", 200)[0]["total_recipients"] == 0
+
+
+# ---- push
+
+@pytest.mark.parametrize("url", [
+    "http://fcm.googleapis.com/x/123", "https://127.0.0.1/abcdef", "https://fcm.googleapis.com.evil.test/x", "https://fcm.googleapis.com@evil.test/x",
+    "https://evilfcm.googleapis.com.test/", "https://fcm.googleapis.com:8000/x"])
+def test_push_only_goes_to_real_push_services(as_, url):
+    as_("zoya")("POST", "/push/subscribe", 422, json={"endpoint": url, "p256dh": "x" * 20, "auth": "y" * 20})
+
+
+def _browser(zoya):
+    b64 = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+    key = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    zoya("GET", "/push/public-key", 200)
+    zoya("POST", "/push/subscribe", 201, json={"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "p256dh": b64(key), "auth": b64(os.urandom(16))})
+
+
+@pytest.mark.parametrize("status, kept", [(201, True), (500, True), (410, False)])
+def test_a_message_is_pushed_once_and_dead_browsers_are_forgotten(as_, db, monkeypatch, status, kept):
+    _browser(as_("zoya"))
+    posts = []
+
+    def post(url, **k):  # everything up to the network is real: the encryption and the signature
+        posts.append((url, k))
+        r = __import__("requests").Response()
+        r.status_code, r._content = status, b""
+        return r
+
+    monkeypatch.setattr("pywebpush.requests.post", post)
+    zoya = db.scalar(select(User).where(User.email == "zoya@demo.cleo"))
+    db.add(Notification(user_id=zoya.id, title="Doors open late", link="/events/1"))
+    db.commit()
+    push.push_out(db)
+    push.push_out(db)
+    db.commit()
+    assert len(posts) == 1 and posts[0][0].startswith("https://fcm.googleapis.com/")
+    assert b"Doors open late" not in posts[0][1]["data"] and "vapid" in str(posts[0][1]["headers"]).lower()
+    assert bool(db.scalar(select(PushSubscription.id))) == kept
+
+
+# ---- live questions
+
+def test_questions_are_limited_and_can_be_removed(as_):
+    ananya, zoya, dev = as_("ananya"), as_("zoya"), as_("dev")
+    qa = f"/events/{_fest(ananya)['id']}/qa"
+    ids = [zoya("POST", f"{qa}/questions", 201, json={"text": f"Question number {i}"})["id"] for i in range(6)]
+    zoya("POST", f"{qa}/questions", 429, json={"text": "One more question"})
+    dev("DELETE", f"{qa}/questions/{ids[0]}", 403)
+    zoya("DELETE", f"{qa}/questions/{ids[0]}", 200)
+    ananya("DELETE", f"{qa}/questions/{ids[1]}", 200)
+    assert {q["id"] for q in zoya("GET", qa, 200)["questions"]}.isdisjoint(ids[:2])
+
+
+def test_no_questions_or_polls_once_it_is_over(as_):
+    ananya, zoya = as_("ananya"), as_("zoya")
+    zoya("POST", "/events/3/qa/questions", 409, json={"text": "Is anyone still here"})
+
+
+def test_a_poll_needs_different_choices(as_):
+    ananya = as_("ananya")
+    ananya("POST", f"/events/{_fest(ananya)['id']}/qa/polls", 422, json={"question": "Which one?", "options": ["Yes", " Yes "]})

@@ -11,6 +11,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 
 from app import seed
+from app.api.identity import _attempts
 from app.core.db import SessionLocal
 from app.main import app
 
@@ -24,6 +25,7 @@ def schema():
 def fresh_data(request):
     if "client" in request.fixturenames or "db" in request.fixturenames or "as_" in request.fixturenames:
         seed.reset()
+        _attempts.clear()
 
 
 @pytest.fixture

@@ -326,7 +326,7 @@ def test_extras_run_out_and_a_receipt_works_once(as_, db):
     won[1][0]("POST", f"/me/payments/{won[1][1]}/drop", 200)
     assert next(i for i in as_("zoya")("GET", f"{FEST}/extras", 200) if i["id"] == x)["left"] == 1
     before = ananya("GET", f"{FEST}/payments", 200)["total"]
-    buyer("POST", f"{FEST}/hand-over", 403, json={"code": code})
+    as_("zoya")("POST", f"{FEST}/hand-over", 403, json={"code": code})  # a guest; the buyer may be on the crew
     ananya("POST", f"{FEST}/hand-over", 200, json={"code": code.lower()})
     ananya("POST", f"{FEST}/hand-over", 409, json={"code": code})
     ananya("POST", f"{FEST}/payments/{pid}/refund", 409, json={"reason": "Too late"})
