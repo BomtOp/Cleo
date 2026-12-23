@@ -1,7 +1,7 @@
 """Events, tasks, dependencies, assignments, resources and registrations."""
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, func, literal_column
+from sqlalchemy import ARRAY, CheckConstraint, ForeignKey, Index, String, UniqueConstraint, func, literal_column
 from sqlalchemy.dialects.postgresql import JSONB, ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -28,6 +28,8 @@ class Event(Base):
     # Bumped on every change to tasks or dependencies. A recovery plan built on an older graph is stale.
     graph_version: Mapped[int] = mapped_column(default=1)
     lessons: Mapped[str] = mapped_column(default="")
+    bring: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default="{}")  # what to carry
+    poster: Mapped[str] = mapped_column(default="", server_default="")  # the key of its photo
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

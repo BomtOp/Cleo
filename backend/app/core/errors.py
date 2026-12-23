@@ -31,6 +31,7 @@ def invalid(message: str, **detail) -> AppError:
 
 
 CONSTRAINTS = {
+    "pk_squad_members": ("in_squad", "You're already in a squad. Leave it first."),
     "ex_assignments_no_overlap": ("person_busy", "That person was just booked for something else at the same time."),
     "uq_assignments_live_per_task": ("already_assigned", "That person is already on this task."),
     "ex_bookings_no_overlap": ("double_booking", "Someone else just booked that for an overlapping time."),
