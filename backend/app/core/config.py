@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = "cleo@example.org"
+    # Optional Web Push (VAPID) keys. When set, alerts and shift offers push even with the tab closed.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:cleo@example.org"
 
 
 settings = Settings()

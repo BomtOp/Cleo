@@ -1,10 +1,10 @@
 'use client';
-import { away, first, plural, type Passport, type Shift, status, time, timeFull, when } from '@cleo/shared';
+import { away, first, plural, type Passport, type Shift, type ShiftNote, status, time, timeFull, when } from '@cleo/shared';
 import { useState } from 'react';
 import { PeopleSearch } from '../parts/people-search';
 import { Swipe } from '@/components/swipe';
 import { Person, Screen, Set } from '@/components/screen';
-import { Acts, Big, Btn, Field, Flex, More, NameLink, Oops, P, Panel, Row, Rows, Small, Stack, Tag, TextLink, Why } from '@/components/ui';
+import { Acts, Big, Btn, Field, Flex, Form, More, NameLink, None, Oops, P, Panel, Row, Rows, Small, Stack, Submit, Switch, Tag, TextBtn, TextLink, Why } from '@/components/ui';
 import { api, toast, useAct, useApi, useMe } from '@/lib/data';
 
 type Swap = { id: number; from: string; reason: string; task: string; starts_at: string; ends_at: string };
@@ -61,5 +61,37 @@ function Mine({ s, go }: { s: Shift; go: boolean }) {
       : <Acts>{s.task.status === 'in_progress' ? <Btn go={go} busy={busy} onClick={() => job('completed', 'Done. Nice work')}>It's done</Btn> : ['accepted', 'blocked', 'reopened'].includes(s.task.status) && <Btn go={go} busy={busy} onClick={() => job('in_progress', 'Under way')}>Start the job</Btn>}</Acts>}
     {here && s.task.status === 'in_progress' && <More label="I'm stuck"><Field label="What's stopping you?" value={why} set={setWhy} maxLength={300} /><Acts><Btn disabled={!why.trim()} onClick={() => job('blocked', 'The organisers know', why)}>Tell them</Btn></Acts></More>}
     {!here && <More label="I need a swap"><Field label="Why?" value={why} set={setWhy} maxLength={300} /><PeopleSearch label="Who could take it?" action="Ask" pick={(p) => act(() => api.post(`/shifts/${s.id}/swap`, { to_user_id: p.id, reason: why }), () => toast(`Asked ${first(p.name)}. It's still yours until they and an organiser agree`))} /></More>}
+    <ShiftNotes eventId={s.event.id} taskId={s.task.id} />
   </Panel>;
+}
+
+function ShiftNotes({ eventId, taskId }: { eventId: number; taskId: number }) {
+  const read = useApi<ShiftNote[]>(`/events/${eventId}/tasks/${taskId}/notes`);
+  const [text, setText] = useState('');
+  const [urgent, setUrgent] = useState(false);
+  const { act, error, busy } = useAct();
+  const list = read.data ?? [];
+  const openCount = list.filter((n) => !n.resolved).length;
+  return (
+    <More label={openCount ? `Handover notes (${openCount})` : 'Handover notes'}>
+      {list.length ? (
+        <Rows>
+          {list.map((n) => (
+            <Row
+              key={n.id}
+              title={<Flex>{n.text} {n.urgent && !n.resolved && <Tag is="bad">Urgent</Tag>}{n.resolved && <Tag is="ok">Sorted</Tag>}</Flex>}
+              detail={`${n.by} · ${away(n.created_at)}`}
+              end={!n.resolved ? <TextBtn onClick={() => act(() => api.post(`/events/${eventId}/tasks/${taskId}/notes/${n.id}/resolve`), 'Marked sorted')}>Sorted</TextBtn> : null}
+            />
+          ))}
+        </Rows>
+      ) : <None>No handover notes yet. Leave one for the next shift.</None>}
+      <Form submit={() => { if (!text.trim()) return; act(() => api.post(`/events/${eventId}/tasks/${taskId}/notes`, { text: text.trim(), urgent }), () => { setText(''); setUrgent(false); }); }}>
+        <Field label="Leave a note for the next shift" value={text} set={setText} maxLength={300} placeholder="e.g. Mic 2 battery is low, spares are in the green box" />
+        <Switch on={urgent} set={setUrgent}>Mark as urgent</Switch>
+        <Oops>{error}</Oops>
+        <Acts><Submit busy={busy}>Pin note</Submit></Acts>
+      </Form>
+    </More>
+  );
 }

@@ -27,13 +27,24 @@ router = APIRouter(prefix="/events/{event_id}", tags=["care"])
 
 class NewAlert(BaseModel):
     kind: Literal["delay", "emergency", "news"]
+    audience: str = Field("everyone", max_length=60)
     title: str = Field(min_length=3, max_length=120)
     body: str = Field("", max_length=400)
 
 
 @router.get("/alerts")
 def alerts(event_id: int, user: Me, db: DB):
-    return showing(db, open_event(db, user, event_id))
+    e = open_event(db, user, event_id)
+    can_manage = event_role(db, user, e) in MANAGE
+    return showing(db, e, user_id=user.id, include_unacked=can_manage)
+
+
+@router.get("/alerts/teams")
+def alert_teams(event_id: int, user: Me, db: DB):
+    from ..models import Task
+    e = get_event(db, user, event_id, *MANAGE)
+    rows = db.scalars(select(Task.team).where(Task.event_id == e.id, Task.team != "").distinct().order_by(Task.team)).all()
+    return rows
 
 
 @router.post("/alerts", status_code=201)
@@ -41,8 +52,51 @@ def send_alert(event_id: int, body: NewAlert, user: Me, db: DB, key: Key = None)
     e = get_event(db, user, event_id, *MANAGE)
     if e.status not in ("approved", "live", "wrap_up"):
         raise conflict("not_announced", "Nobody is coming to this event yet, so there's no one to tell.")
+    audience = body.audience.strip() or "everyone"
+    if audience not in ("everyone", "checked_in", "crew", "organisers") and not audience.startswith("team:"):
+        raise invalid("bad_audience", "Pick who should get this message.")
     _throttle(f"alert:{e.id}", 10, 600)
-    return once(db, user, key, lambda: {"id": announce(db, e, body.kind, body.title.strip(), body.body.strip(), actor_id=user.id).id})
+    return once(db, user, key, lambda: {
+        "id": announce(db, e, body.kind, body.title.strip(), body.body.strip(), actor_id=user.id, audience=audience).id
+    })
+
+
+@router.post("/alerts/{alert_id}/ack")
+def ack_alert(event_id: int, alert_id: int, user: Me, db: DB):
+    from ..models import AlertReceipt
+    e = open_event(db, user, event_id)
+    get_or_404(db, EventAlert, alert_id, "alert", event_id=e.id)
+    rec = db.get(AlertReceipt, (alert_id, user.id))
+    if rec is None:
+        rec = AlertReceipt(alert_id=alert_id, user_id=user.id, acked_at=now())
+        db.add(rec)
+    elif rec.acked_at is None:
+        rec.acked_at = now()
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/alerts/{alert_id}/ping")
+def ping_unacked(event_id: int, alert_id: int, user: Me, db: DB):
+    from ..models import AlertReceipt
+    from ..services.push import send_push
+    e = get_event(db, user, event_id, *MANAGE)
+    a = get_or_404(db, EventAlert, alert_id, "alert", event_id=e.id)
+    if a.cleared_at is not None:
+        raise conflict("cleared", "This alert has already been taken down.")
+    _throttle(f"ping:{a.id}", 3, 300)
+    unacked = db.scalars(select(AlertReceipt).where(AlertReceipt.alert_id == a.id, AlertReceipt.acked_at.is_(None))).all()
+    if not unacked:
+        return {"pinged": 0}
+    target_ids = [r.user_id for r in unacked]
+    ts = now()
+    for r in unacked:
+        r.pinged_at = ts
+    head = f"Reminder: {a.title}"
+    tell(db, target_ids, head, a.body or "Please confirm you saw this update.", link=f"/events/{e.id}", event_id=e.id, needs_ack=True)
+    send_push(db, target_ids, head, a.body or e.name, link=f"/events/{e.id}")
+    db.commit()
+    return {"pinged": len(target_ids)}
 
 
 @router.post("/alerts/{alert_id}/clear")

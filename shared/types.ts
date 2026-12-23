@@ -117,7 +117,10 @@ export type TaskOpen = Task & { why_not: string | null };
 export type CrewSpot = { id: number; name: string; where: 'work' | 'free'; note?: string };
 /** What a poster needs. `poster` is the key of an uploaded picture, or empty for a drawn one. */
 export type PosterOf = { name: string; poster: string; colour: string; starts_at: string; status: string };
-export type Alert = { id: number; kind: 'delay' | 'emergency' | 'news'; title: string; body: string; created_at: string };
+export type Alert = {
+  id: number; kind: 'delay' | 'emergency' | 'news'; audience?: string; title: string; body: string; created_at: string;
+  total_recipients?: number; acked_count?: number; my_receipt?: boolean; my_acked?: boolean; unacked?: { id: number; name: string }[];
+};
 export type PublicEvent = PosterOf & {
   id: number; summary: string; ends_at: string; club: string; seats_left: number; going: number; registration_open: boolean; bring: string[]; alerts: Alert[];
   schedule: { id: number; title: string; speaker: string; starts_at: string; ends_at: string; status: string; venue: string | null }[];
@@ -172,3 +175,12 @@ export type Payment = {
   paid_at: string | null; refunded_at: string | null; handed_over_at: string | null; is_ticket: boolean; event: { id: number; name: string; starts_at: string }; practice: boolean; by?: string; name?: string;
 };
 export type Extra = { id: number; name: string; price: number; left: number; on_sale: boolean; stock?: number };
+export type LiveQuestion = {
+  id: number; speaker_id: number | null; speaker_name: string | null; text: string; status: 'open' | 'live' | 'answered';
+  by: string; user_id: number; votes: number; my_vote: boolean; created_at: string;
+};
+export type LivePoll = {
+  id: number; question: string; options: string[]; counts: number[]; total_votes: number; my_vote: number | null; closed: boolean; created_at: string;
+};
+export type QaBoard = { can_manage: boolean; speakers: { id: number; name: string }[]; questions: LiveQuestion[]; polls: LivePoll[] };
+export type ShiftNote = { id: number; text: string; urgent: boolean; by: string; resolved: boolean; created_at: string };

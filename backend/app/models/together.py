@@ -66,6 +66,7 @@ class EventAlert(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     event_id: Mapped[int] = _event()
     kind: Mapped[str]  # delay | emergency | news
+    audience: Mapped[str] = mapped_column(default="everyone")  # everyone | checked_in | crew | organisers | team:<name>
     title: Mapped[str]
     body: Mapped[str] = mapped_column(default="")
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
@@ -136,3 +137,85 @@ class SquadMember(Base):
     squad_id: Mapped[int] = mapped_column(ForeignKey("squads.id", ondelete="CASCADE"), index=True)
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     user: Mapped[User] = relationship()
+
+
+class AlertReceipt(Base):
+    """Tracks who received a targeted alert and whether they acknowledged it."""
+
+    __tablename__ = "alert_receipts"
+    alert_id: Mapped[int] = mapped_column(ForeignKey("event_alerts.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = _user(primary_key=True)
+    acked_at: Mapped[datetime | None]
+    pinged_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    user: Mapped[User] = relationship()
+
+
+class PushSubscription(Base):
+    """A browser Web Push subscription so alerts reach people even when Cleo is closed."""
+
+    __tablename__ = "push_subscriptions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user(index=True)
+    endpoint: Mapped[str] = mapped_column(unique=True)
+    p256dh: Mapped[str]
+    auth: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class LiveQuestion(Base):
+    """An audience question during a live session or speaker talk."""
+
+    __tablename__ = "live_questions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = _event()
+    speaker_id: Mapped[int | None] = mapped_column(ForeignKey("speakers.id", ondelete="SET NULL"), index=True)
+    user_id: Mapped[int] = _user()
+    text: Mapped[str]
+    status: Mapped[str] = mapped_column(default="open")  # open | live | answered
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    user: Mapped[User] = relationship()
+    votes: Mapped[list["LiveQuestionVote"]] = relationship(cascade="all, delete-orphan")
+
+
+class LiveQuestionVote(Base):
+    __tablename__ = "live_question_votes"
+    question_id: Mapped[int] = mapped_column(ForeignKey("live_questions.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = _user(primary_key=True)
+
+
+class LivePoll(Base):
+    """A quick live audience poll during an event."""
+
+    __tablename__ = "live_polls"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = _event()
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    question: Mapped[str]
+    options_json: Mapped[str]  # JSON-encoded list[str]
+    closed_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    votes: Mapped[list["LivePollVote"]] = relationship(cascade="all, delete-orphan")
+
+
+class LivePollVote(Base):
+    __tablename__ = "live_poll_votes"
+    poll_id: Mapped[int] = mapped_column(ForeignKey("live_polls.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = _user(primary_key=True)
+    option_index: Mapped[int]
+
+
+class ShiftNote(Base):
+    """A pinned handover note left on a post/task for the next shift."""
+
+    __tablename__ = "shift_notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = _event()
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = _user()
+    text: Mapped[str]
+    urgent: Mapped[bool] = mapped_column(default=False)
+    resolved_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    user: Mapped[User] = relationship()
+

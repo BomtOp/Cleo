@@ -12,9 +12,15 @@ function Buttons({ path, text, club, mine, slug }: Said) {
   const url = site() + path;
   const go = (key: SiteKey, open: ((p: { text: string; url: string; club?: Handles }) => string) | null) => (open ? openOut(open({ text, url, club })) : picture());
   const picture = () => sharePicture(`/public/events/${slug}/card.jpg?story=true`, slug!, url);
+  const copyWhatsApp = () => api.get<{ text: string }>(`/public/events/${slug}/whatsapp`).then((r) => copy(r.text, 'WhatsApp update copied'), () => copy(`${text} ${url}`, 'Copied'));
   return <>
     <Sites>{sitesFor(mine).filter((s) => s.go || slug).map((s) => <Btn key={s.key} onClick={() => go(s.key, s.go)}>{s.name}</Btn>)}</Sites>
-    <Acts><Btn small onClick={() => copy(url, 'Link copied')}>Copy the link</Btn>{sheet && <Btn small onClick={() => shareText(text, url)}>More apps</Btn>}</Acts>
+    <Acts>
+      <Btn small onClick={() => copy(url, 'Link copied')}>Copy the link</Btn>
+      {!!slug && <Btn small onClick={copyWhatsApp}>Copy WhatsApp update</Btn>}
+      {!!slug && <Btn small onClick={() => openOut(`/api/public/events/${slug}/calendar.ics`)}>Add to calendar (.ics)</Btn>}
+      {sheet && <Btn small onClick={() => shareText(text, url)}>More apps</Btn>}
+    </Acts>
     {!!slug && <Small>For Instagram you get a picture of the event for your story. Put the link in with a link sticker.{club?.instagram ? ` Tag @${club.instagram}.` : ''}</Small>}
   </>;
 }

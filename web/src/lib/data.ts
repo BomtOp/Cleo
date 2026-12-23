@@ -45,12 +45,43 @@ export function ring(n: { title: string; body: string; link: string }) {
   toast(n.title, n.link ? () => reload(n.link) : undefined, 'Open');
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification(n.title, { body: n.body, icon: '/icon.png', data: n.link })).catch(() => {});
 }
-/** Ask once for permission to show messages while another tab is in front. Null where the browser can't. */
+async function subscribeWebPush(reg: ServiceWorkerRegistration) {
+  try {
+    const pk = await api.get<{ public_key: string; enabled: boolean }>('/push/public-key');
+    if (!pk.enabled || !pk.public_key || !('pushManager' in reg)) return;
+    const pad = '='.repeat((4 - (pk.public_key.length % 4)) % 4);
+    const raw = atob((pk.public_key + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    const key = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+    const j = sub.toJSON();
+    if (j.endpoint && j.keys?.p256dh && j.keys?.auth) {
+      await api.post('/push/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    }
+  } catch { /* Push is best-effort; in-tab notifications still work. */ }
+}
+
+/** Ask once for permission to show messages while another tab is in front or Cleo is closed. Null where the browser can't. */
 export function useBuzz(): { on: boolean; ask: () => void } | null {
   const [state, setState] = useState<NotificationPermission | null>(null);
-  useEffect(() => { if ('Notification' in window && 'serviceWorker' in navigator) { setState(Notification.permission); if (Notification.permission === 'granted') navigator.serviceWorker.register('/sw.js').catch(() => {}); } }, []);
+  useEffect(() => {
+    if ('Notification' in window && 'serviceWorker' in navigator) {
+      setState(Notification.permission);
+      if (Notification.permission === 'granted') {
+        navigator.serviceWorker.register('/sw.js').then(subscribeWebPush).catch(() => {});
+      }
+    }
+  }, []);
   if (state === null || state === 'denied') return null;
-  return { on: state === 'granted', ask: () => { Notification.requestPermission().then((p) => { setState(p); if (p === 'granted') return navigator.serviceWorker.register('/sw.js').then(() => toast("We'll buzz you")); }).catch(() => {}); } };
+  return {
+    on: state === 'granted',
+    ask: () => {
+      Notification.requestPermission().then((p) => {
+        setState(p);
+        if (p === 'granted') return navigator.serviceWorker.register('/sw.js').then((reg) => subscribeWebPush(reg)).then(() => toast("We'll buzz you"));
+      }).catch(() => {});
+    },
+  };
 }
 
 export const site = () => location.origin;

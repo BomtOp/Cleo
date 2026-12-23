@@ -21,7 +21,11 @@ export default function Speakers() {
     <Screen title={list.length ? `Meet ${plural(list.length, 'guest')}` : 'Guests and speakers'} event={event.data} needs={[event, read]} height={0}
       empty={!list.length && !manage && { title: 'No names yet', say: "The organisers haven't announced anyone. Look again closer to the day.", action: <Btn go href={`/events/${id}`}>Back to the event</Btn> }}>
       <Stack>{list.slice(0, half).map(card)}</Stack>
-      <Stack>{list.slice(half).map(card)}{manage && <Panel title="Add someone"><Editor id={id} run={run.data ?? []} /></Panel>}</Stack>
+      <Stack>
+        {list.slice(half).map(card)}
+        <Panel title="Live Q&A & polls"><Small>Ask a speaker a question, upvote others, or vote in live session polls.</Small><Acts><Btn go href={`/events/${id}/qa`}>Open Live Q&A</Btn></Acts></Panel>
+        {manage && <Panel title="Add someone"><Editor id={id} run={run.data ?? []} /></Panel>}
+      </Stack>
     </Screen>
   );
 }
