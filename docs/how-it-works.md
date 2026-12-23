@@ -57,6 +57,16 @@ The website holds one stream open (`/events/{id}/stream`). The phone asks `/even
 
 Crew chat asks for new messages every three seconds. A "check" is a message with buttons, and "Need a hand" tells the organisers. `services/alerts.py` sends one alert to everyone with a ticket or a shift. A new delay replaces the old one, so guests never see two. Moving a session on the programme sends the delay by itself. "Someone's hurt" opens a normal problem report, so it shows up in the live view and the replay.
 
+An alert can also go to one group: guests who have checked in, the crew, the organisers, or one team. `showing()` decides who can read it: the public page only ever gets messages for everyone, and a message for a group is shown to the people it was sent to and to the organisers. Each person asked to confirm has a receipt. "Got it" on the event page and "Got it" in the inbox both call `confirm()`, which settles the receipt and any reminders, so the count is the same either way.
+
+## Notifications when the site is closed
+
+Every message is saved with `push_status = 'queued'` in the same transaction as the change it is about. The worker sends it afterwards (`services/push.py`), so a rolled-back change never buzzes anyone and a slow push service holds nothing up. Each one gets a single try, because the message is in the inbox anyway. The browser gives Cleo the address to post to, so only the push services of Google, Mozilla, Apple and Microsoft are accepted; otherwise anyone could point the server at an address of their choosing. The signing keys are made on first use and kept in the database.
+
+## Live Q&A
+
+`api/comms.py`. One vote per person is the table's primary key. A person can ask six questions in ten minutes. People can remove their own, and organisers can remove any. Questions close when the event does.
+
 ## Sharing
 
 `api/reach.py`. The first time someone shares, they get a short code, and their link ends in `?by=` that code. A visit counts once an hour per visitor, and a sign-up remembers which link it came from. When a link is pasted into a chat, the website's `/e/[slug]` page gives the title and a picture that `services/card.py` draws with the poster on it.
