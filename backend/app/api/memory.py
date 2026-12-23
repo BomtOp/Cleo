@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, literal_column, or_, select
 
 from ..core.db import now
 from ..core.errors import conflict, invalid, not_found
@@ -285,7 +285,7 @@ def search(club_id: int, q: str, user: Me, db: DB):
     query = func.websearch_to_tsquery("english", " or ".join(q.split()[:12]))
     scored = []
     for d in docs:
-        vector = func.setweight(func.to_tsvector("english", d["title"]), "A").op("||")(func.to_tsvector("english", d["text"]))
+        vector = func.setweight(func.to_tsvector("english", d["title"]), literal_column("'A'")).op("||")(func.to_tsvector("english", d["text"]))
         score, snippet = db.execute(select(func.ts_rank(vector, query), func.ts_headline(
             "english", d["text"], query, "MaxWords=28, MinWords=10, StartSel=[[, StopSel=]]"))).one()
         if score > 0.001:

@@ -19,3 +19,11 @@ dev = ["pytest", "httpx"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint.per-file-ignores]
+"app/seed.py" = ["F403", "F405", "E741"]
+"app/models/__init__.py" = ["F401", "F403"]
+"tests/conftest.py" = ["E402"]

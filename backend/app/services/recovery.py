@@ -506,6 +506,7 @@ def _do_set_people(db, event, action, actor_id, cause):
     task.version += 1
     record(db, "task", task, f"“{task.title}” now needs {task.people_needed}", actor_id=actor_id, event_id=event.id,
            cause=cause)
+    db.flush()  # the offers that follow re-read this row
     crew.sync_task_status(db, task, actor_id=actor_id, cause=cause)
 
 

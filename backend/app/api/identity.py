@@ -24,13 +24,14 @@ router = APIRouter(tags=["identity"])
 _attempts: dict[str, deque] = defaultdict(deque)
 
 
-def _throttle(key: str, limit: int = 10, seconds: int = 300) -> None:
+def _throttle(key: str, limit: int = 10, seconds: int = 300, count: bool = True) -> None:
     tries = _attempts[key]
     while tries and tries[0] < time.monotonic() - seconds:
         tries.popleft()
     if len(tries) >= limit:
         raise AppError(429, "slow_down", "Too many tries. Wait a few minutes and try again.")
-    tries.append(time.monotonic())
+    if count:
+        tries.append(time.monotonic())
 
 
 class Login(BaseModel):
@@ -68,10 +69,13 @@ def sign_up(body: SignUp, db: DB, response: Response, request: Request):
 
 
 @router.post("/auth/login")
-def login(body: Login, db: DB, response: Response):
-    _throttle(f"login:{body.email.lower()}")
+def login(body: Login, db: DB, response: Response, request: Request):
+    # Only failures count, and per address, so nobody can lock someone else out.
+    key = f"login:{request.client.host}:{body.email.lower()}"
+    _throttle(key, count=False)
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is None or not verify_password(body.password, user.password_hash):
+        _throttle(key)
         raise AppError(401, "wrong_login", "That email and password don't match.")
     token = start_session(db, user, response)
     db.commit()

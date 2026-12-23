@@ -15,7 +15,7 @@ EVENT = {
 TASK = {
     "draft": {"ready", "cancelled"},
     "ready": {"assigned", "accepted", "in_progress", "blocked", "completed", "waived", "cancelled"},
-    "assigned": {"ready", "accepted", "in_progress", "blocked", "waived", "cancelled"},
+    "assigned": {"ready", "accepted", "in_progress", "blocked", "completed", "waived", "cancelled"},
     "accepted": {"ready", "assigned", "in_progress", "blocked", "completed", "waived", "cancelled"},
     "in_progress": {"blocked", "completed", "ready", "waived", "cancelled"},
     "blocked": {"ready", "assigned", "accepted", "in_progress", "waived", "cancelled"},
