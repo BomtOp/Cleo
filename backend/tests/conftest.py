@@ -5,14 +5,14 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "postgresql+psy
 os.environ["RUN_WORKER"] = "false"
 os.environ["DEMO_MODE"] = "true"
 
-import pytest  # noqa: E402
-from alembic import command  # noqa: E402
-from alembic.config import Config  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
 
-from app import seed  # noqa: E402
-from app.core.db import SessionLocal  # noqa: E402
-from app.main import app  # noqa: E402
+from app import seed
+from app.core.db import SessionLocal
+from app.main import app
 
 
 @pytest.fixture(scope="session", autouse=True)

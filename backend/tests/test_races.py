@@ -4,12 +4,12 @@ from datetime import timedelta
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.db import SessionLocal, now
 from app.core.errors import AppError
 from app.models import Assignment, Booking, ClubMembership, Event, Registration, Resource, Task, TaskDependency, User
 from app.services import bookings, crew
-from sqlalchemy.exc import IntegrityError
 
 
 def together(*jobs):
@@ -117,7 +117,7 @@ def test_loop_is_refused_and_explained(as_, db):
 def test_retry_with_the_same_key_happens_once(as_, db):
     ananya = as_("ananya")
     hall = db.scalar(select(Resource.id).where(Resource.name == "Seminar Hall"))
-    send = lambda: ananya("POST", "/events/1/bookings", headers={"Idempotency-Key": "abc-123"},  # noqa: E731
+    send = lambda: ananya("POST", "/events/1/bookings", headers={"Idempotency-Key": "abc-123"},
                           json={"resource_id": hall, "starts_at": iso(50), "ends_at": iso(51)})
     results = together(send, send, send)
     assert {r.status_code for r in results} == {201} and len({r.json()["id"] for r in results}) == 1
@@ -127,7 +127,7 @@ def test_approve_twice_applies_once(as_):
     ananya = as_("ananya")
     i = ananya("POST", "/events/1/chaos/gate_overflow", 201)["id"]
     plan = ananya("GET", f"/incidents/{i}", 200)["plans"][0]["id"]
-    send = lambda: ananya("POST", f"/recovery/{plan}/decide", json={"approve": True}).status_code  # noqa: E731
+    send = lambda: ananya("POST", f"/recovery/{plan}/decide", json={"approve": True}).status_code
     assert sorted(together(send, send)) == [200, 409]
 
 

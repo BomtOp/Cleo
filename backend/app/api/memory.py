@@ -12,8 +12,25 @@ from ..core.history import audit
 from ..core.permissions import MANAGE, get_event, need_club
 from ..core.security import DB, Me
 from ..models import (
-    Announcement, Assignment, BudgetLine, Club, Contact, Event, EventClub, EventTeam, HandoverItem, Handover, Incident,
-    Registration, Resource, Risk, RunItem, Runbook, SponsorDeliverable, Task, TaskDependency,
+    Announcement,
+    Assignment,
+    BudgetLine,
+    Club,
+    Contact,
+    Event,
+    EventClub,
+    EventTeam,
+    Handover,
+    HandoverItem,
+    Incident,
+    Registration,
+    Resource,
+    Risk,
+    Runbook,
+    RunItem,
+    SponsorDeliverable,
+    Task,
+    TaskDependency,
 )
 from .clubs import get_or_404
 
@@ -37,8 +54,8 @@ def budget(event_id: int, user: Me, db: DB):
     lines = db.scalars(select(BudgetLine).where(BudgetLine.event_id == e.id).order_by(BudgetLine.kind, BudgetLine.id)).all()
     promises = db.scalars(select(SponsorDeliverable).where(
         SponsorDeliverable.event_id == e.id).order_by(SponsorDeliverable.due_at)).all()
-    total = lambda kind, col: sum(getattr(x, col) for x in lines if x.kind == kind)  # noqa: E731
-    contact = lambda i: db.get(Contact, i).name if i else None  # noqa: E731
+    total = lambda kind, col: sum(getattr(x, col) for x in lines if x.kind == kind)
+    contact = lambda i: db.get(Contact, i).name if i else None
     return {
         "lines": [{"id": x.id, "kind": x.kind, "label": x.label, "planned": x.planned, "actual": x.actual,
                    "contact": contact(x.contact_id)} for x in lines],
@@ -160,7 +177,7 @@ def report(event_id: int, user: Me, db: DB):
     done = [t for t in tasks if t.status == "completed"]
     late = [t for t in done if t.completed_at and t.completed_at > t.ends_at]
     incidents = db.scalars(select(Incident).where(Incident.event_id == e.id, Incident.status != "duplicate").order_by(Incident.id)).all()
-    counts = lambda model, *where: db.scalar(select(func.count()).select_from(model).where(*where))  # noqa: E731
+    counts = lambda model, *where: db.scalar(select(func.count()).select_from(model).where(*where))
     people = db.execute(select(func.count(func.distinct(Assignment.user_id)),
                                func.sum(func.extract("epoch", Assignment.ends_at - Assignment.starts_at)) / 3600)
                         .join(Task).where(Task.event_id == e.id, Assignment.status.in_(("active", "completed")))).one()
@@ -195,7 +212,7 @@ def make_runbook(event_id: int, user: Me, db: DB):
         raise invalid("No finished tasks to learn from yet.")
     keys = {t.id: f"t{t.id}" for t in tasks}
     links = db.scalars(select(TaskDependency).where(TaskDependency.task_id.in_(keys), TaskDependency.depends_on_id.in_(keys))).all()
-    minutes = lambda a, b: round((b - a).total_seconds() / 60)  # noqa: E731
+    minutes = lambda a, b: round((b - a).total_seconds() / 60)
     content = {
         "tasks": [{
             "key": keys[t.id], "title": t.title, "team": t.team.name if t.team else "", "start": minutes(e.starts_at, t.starts_at),

@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.engine import blueprint, staffing
 from app.engine.graph import Edge, Node, blast_radius, critical_path, cycle_if_added, topological_order
 from app.engine.matching import Job, Person, Slot, rank, why_not
 from app.engine.schedule import Item, push, swap
 
-T0 = datetime(2027, 1, 9, 9, tzinfo=timezone.utc)
+T0 = datetime(2027, 1, 9, 9, tzinfo=UTC)
 
 
 def at(minutes):

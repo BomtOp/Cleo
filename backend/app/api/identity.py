@@ -15,7 +15,18 @@ from ..core.history import ASSIGNMENT_ON, audit
 from ..core.permissions import RANK, club_role
 from ..core.security import COOKIE, DB, Me, hash_password, read_token, start_session, token_hash, verify_password
 from ..models import (
-    Assignment, Availability, Club, ClubMembership, Event, EventTeam, Institution, LoginSession, Skill, Task, User, UserSkill,
+    Assignment,
+    Availability,
+    Club,
+    ClubMembership,
+    Event,
+    EventTeam,
+    Institution,
+    LoginSession,
+    Skill,
+    Task,
+    User,
+    UserSkill,
 )
 
 router = APIRouter(tags=["identity"])

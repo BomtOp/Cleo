@@ -12,7 +12,6 @@ from .core.db import Base, SessionLocal, now
 from .core.security import hash_password
 from .models import *
 
-
 LOCK = 727001  # advisory lock: only one server seeds at a time
 PASSWORD = "cleo-demo-2027"
 
@@ -124,7 +123,7 @@ class Builder:
                                                          "Safety lead": "Signs off every arena and battery"}.get(title, "")))
 
     def things(self):
-        R = lambda **k: self.add(Resource(institution_id=1, **k))  # noqa: E731
+        R = lambda **k: self.add(Resource(institution_id=1, **k))
         self.r = {
             "main": R(kind="venue", category="hall", name="Main Auditorium", capacity=400, location="Central block"),
             "open": R(kind="venue", category="hall", name="Open-air Theatre", capacity=500, location="Lake side"),
@@ -218,12 +217,12 @@ class Builder:
                                     (arena, [safety], []), (lunch, [order], []), (pack, [film, arena], []), (badges, [desk], [])):
             self.link(after, *before, soft=soft)
 
-        B = lambda r, s, x, t=None: self.add(Booking(resource_id=self.r[r].id, event_id=e.id, starts_at=self.at(s),  # noqa: E731
+        B = lambda r, s, x, t=None: self.add(Booking(resource_id=self.r[r].id, event_id=e.id, starts_at=self.at(s),
                                                      ends_at=self.at(x), task_id=t.id if t else None,
                                                      requested_by=self.users["Ananya"].id))
         for args in (("main", -300, 300, rehearse), ("workshop", 50, 240, arena), ("pa", -200, 300, test), ("cam", 0, 160, cams)):
             self.log(e, "booking", B(*args), "confirmed", f"Booked {self.r[args[0]].name}", -5000, "Ananya")
-        run = lambda title, venue, s, x, speaker="", status="scheduled", t=None: self.add(RunItem(  # noqa: E731
+        run = lambda title, venue, s, x, speaker="", status="scheduled", t=None: self.add(RunItem(
             event_id=e.id, title=title, resource_id=self.r[venue].id, starts_at=self.at(s), ends_at=self.at(x), speaker=speaker,
             status=status, task_id=t.id if t else None))
         run("Welcome", "main", -80, -60, "Ananya Rao", "done")

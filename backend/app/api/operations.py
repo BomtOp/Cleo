@@ -13,13 +13,24 @@ from starlette.concurrency import run_in_threadpool
 from ..core.config import settings
 from ..core.db import SessionLocal, now
 from ..core.errors import AppError, conflict, forbidden, invalid, not_found
-from ..core.history import INCIDENT_CLOSED, audit, move
+from ..core.history import audit, move
 from ..core.idempotency import Key, once
 from ..core.permissions import INSIDE, MANAGE, event_role, get_event, may_approve_recovery
 from ..core.security import DB, Me
 from ..models import (
-    Assignment, AuditRecord, Event, IdempotencyKey, Incident, Notification, RecoveryPlan, RunItem, StateTransition, SwapRequest,
-    SyncConflict, Task, User,
+    Assignment,
+    AuditRecord,
+    Event,
+    IdempotencyKey,
+    Incident,
+    Notification,
+    RecoveryPlan,
+    RunItem,
+    StateTransition,
+    SwapRequest,
+    SyncConflict,
+    Task,
+    User,
 )
 from ..services import crew, planning, recovery
 from ..services.notify import tell

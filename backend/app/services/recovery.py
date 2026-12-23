@@ -19,8 +19,17 @@ from ..engine import schedule
 from ..engine.graph import blast_radius
 from ..engine.matching import Slot
 from ..models import (
-    Assignment, Booking, Event, Incident, IncidentImpact, RecoveryAction, RecoveryPlan, Registration, Resource,
-    RunItem, Task,
+    Assignment,
+    Booking,
+    Event,
+    Incident,
+    IncidentImpact,
+    RecoveryAction,
+    RecoveryPlan,
+    Registration,
+    Resource,
+    RunItem,
+    Task,
 )
 from . import bookings, crew, planning
 from .notify import tell
@@ -283,7 +292,7 @@ def _resource_options(db: Session, event: Event, incident: Incident) -> list[dic
         return []
     guests = db.scalar(select(func.count()).select_from(Registration).where(
         Registration.event_id == event.id, Registration.status == "confirmed"))
-    start = lambda b: max(b.starts_at, now())  # noqa: E731
+    start = lambda b: max(b.starts_at, now())
     free = bookings.alternatives(db, broken, start(hit[0]), hit[0].ends_at)
     free = [r for r in free if all(not bookings.clashes(db, r.id, start(b), b.ends_at) for b in hit)]
     options = []

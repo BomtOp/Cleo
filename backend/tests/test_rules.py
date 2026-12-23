@@ -9,7 +9,16 @@ from app import worker
 from app.core.config import settings
 from app.core.db import now
 from app.models import (
-    Assignment, AuditRecord, Booking, Event, Notification, Resource, StateTransition, SyncConflict, Task, User,
+    Assignment,
+    AuditRecord,
+    Booking,
+    Event,
+    Notification,
+    Resource,
+    StateTransition,
+    SyncConflict,
+    Task,
+    User,
 )
 
 

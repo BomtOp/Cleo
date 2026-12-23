@@ -10,7 +10,15 @@ from ..core.errors import conflict, invalid
 from ..core.history import ASSIGNMENT_HOLDS, ASSIGNMENT_ON, TASK_DONE, move, record
 from ..engine.matching import Job, Person, Slot, rank, why_not
 from ..models import (
-    Assignment, ClubMembership, Event, EventClub, EventMember, Skill, Task, User, UserSkill,
+    Assignment,
+    ClubMembership,
+    Event,
+    EventClub,
+    EventMember,
+    Skill,
+    Task,
+    User,
+    UserSkill,
 )
 from .notify import tell
 

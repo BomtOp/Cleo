@@ -19,8 +19,26 @@ from ..engine import blueprint, schedule
 from ..engine.graph import blast_radius, critical_path
 from ..engine.staffing import solve
 from ..models import (
-    Approval, Assignment, Booking, Club, Event, EventClub, EventMember, EventTeam, Incident, Institution, Registration,
-    Resource, RunItem, Runbook, StateTransition, SwapRequest, Task, TaskDependency, User, Zone,
+    Approval,
+    Assignment,
+    Booking,
+    Club,
+    Event,
+    EventClub,
+    EventMember,
+    EventTeam,
+    Incident,
+    Institution,
+    Registration,
+    Resource,
+    Runbook,
+    RunItem,
+    StateTransition,
+    SwapRequest,
+    Task,
+    TaskDependency,
+    User,
+    Zone,
 )
 from ..services import bookings, crew, planning, recovery
 from ..services.notify import tell

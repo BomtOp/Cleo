@@ -13,9 +13,28 @@ from ..core.history import INCIDENT_CLOSED, TASK_DONE, audit
 from ..core.permissions import RANK, club_role, need_club
 from ..core.security import DB, Me
 from ..models import (
-    Announcement, Application, Assignment, Booking, Club, ClubMembership, ClubTask, CollabRequest, Committee,
-    CommitteeRole, Contact, Custody, Event, EventClub, Handover, HandoverItem, Incident, RecruitmentDrive, Resource,
-    Runbook, Task, User,
+    Announcement,
+    Application,
+    Assignment,
+    Booking,
+    Club,
+    ClubMembership,
+    ClubTask,
+    CollabRequest,
+    Committee,
+    CommitteeRole,
+    Contact,
+    Custody,
+    Event,
+    EventClub,
+    Handover,
+    HandoverItem,
+    Incident,
+    RecruitmentDrive,
+    Resource,
+    Runbook,
+    Task,
+    User,
 )
 from ..services import bookings
 from ..services.notify import tell
