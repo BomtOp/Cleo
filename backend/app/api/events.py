@@ -13,7 +13,7 @@ from ..core.db import now
 from ..core.errors import AppError, conflict, forbidden, invalid, not_found
 from ..core.history import ASSIGNMENT_HOLDS, ASSIGNMENT_ON, INCIDENT_CLOSED, TASK_DONE, audit, move, record
 from ..core.idempotency import Key, once
-from ..core.permissions import INSIDE, MANAGE, club_role, event_role, get_event, may_approve_recovery, need_club
+from ..core.permissions import INSIDE, MANAGE, PUBLIC, club_role, event_role, get_event, may_approve_recovery, need_club
 from ..core.security import DB, MaybeMe, Me
 from ..engine import blueprint, schedule
 from ..engine.graph import blast_radius, critical_path
@@ -66,7 +66,7 @@ def event_out(db, e: Event, user: User | None) -> dict:
 def list_events(user: Me, db: DB):
     rows = db.scalars(select(Event).where(Event.institution_id == user.institution_id).order_by(Event.starts_at)).all()
     out = [event_out(db, e, user) for e in rows]
-    return [e for e in out if e["my_role"] != "guest" or e["status"] in ("approved", "live", "wrap_up", "closed")]
+    return [e for e in out if e["my_role"] != "guest" or e["status"] in PUBLIC]
 
 
 class NewEvent(BaseModel):

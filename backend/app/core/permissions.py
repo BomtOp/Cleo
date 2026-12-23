@@ -6,6 +6,8 @@ from ..models import Assignment, Club, ClubMembership, Event, EventClub, EventMe
 from .db import now
 from .errors import forbidden, not_found
 
+# Events anyone on campus can see. The rest are only for the people working on them.
+PUBLIC = ("approved", "live", "wrap_up", "closed")
 RANK = {None: 0, "member": 1, "lead": 2, "president": 3}
 
 

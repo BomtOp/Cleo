@@ -1,4 +1,5 @@
 """Clubs: members, tasks, recruitment, equipment, contacts, collaboration and handover."""
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Literal
 
@@ -10,7 +11,7 @@ from sqlalchemy.dialects.postgresql import Range
 from ..core.db import now
 from ..core.errors import conflict, forbidden, invalid, not_found
 from ..core.history import INCIDENT_CLOSED, TASK_DONE, audit
-from ..core.permissions import RANK, club_role, need_club
+from ..core.permissions import PUBLIC, RANK, club_role, need_club
 from ..core.security import DB, Me
 from ..models import (
     Announcement,
@@ -38,7 +39,7 @@ from ..models import (
 )
 from ..services import bookings
 from ..services.notify import tell
-from .identity import profile_out
+from .identity import _throttle, profile_out
 
 router = APIRouter(prefix="/clubs", tags=["clubs"])
 Role = Literal["president", "lead", "member"]
@@ -59,12 +60,28 @@ def names(db, ids) -> dict[int, str]:
 
 @router.get("")
 def list_clubs(user: Me, db: DB):
+    """Every club on campus, with what someone choosing one wants to know. One query per fact, not per club."""
     counts = dict(db.execute(select(ClubMembership.club_id, func.count()).where(
         ClubMembership.status == "active").group_by(ClubMembership.club_id)).all())
     hiring = set(db.scalars(select(RecruitmentDrive.club_id).where(
         RecruitmentDrive.is_open, RecruitmentDrive.closes_at > now())))
-    return [{"id": c.id, "name": c.name, "tagline": c.tagline, "colour": c.colour, "members": counts.get(c.id, 0),
-             "recruiting": c.id in hiring, "my_role": club_role(db, user, c.id)}
+    mine = dict(db.execute(select(ClubMembership.club_id, ClubMembership.role).where(
+        ClubMembership.user_id == user.id, ClubMembership.status == "active")).all())
+    heads: dict[int, dict] = {}
+    for club_id, person in db.execute(select(ClubMembership.club_id, User).join(User, User.id == ClubMembership.user_id).where(
+            ClubMembership.role == "president", ClubMembership.status == "active").order_by(ClubMembership.id)):
+        heads.setdefault(club_id, {"id": person.id, "name": person.name})
+    ran: dict[int, int] = defaultdict(int)
+    coming: dict[int, dict] = {}
+    for club_id, e in db.execute(select(EventClub.club_id, Event).join(Event, Event.id == EventClub.event_id).where(
+            EventClub.status == "active", Event.status.in_(PUBLIC)).order_by(Event.starts_at)):
+        if e.status == "closed":
+            ran[club_id] += 1
+        elif e.ends_at > now():
+            coming.setdefault(club_id, {"id": e.id, "name": e.name, "status": e.status, "starts_at": e.starts_at})
+    return [{"id": c.id, "name": c.name, "tagline": c.tagline, "colour": c.colour, "meets": c.meets,
+             "members": counts.get(c.id, 0), "recruiting": c.id in hiring, "my_role": mine.get(c.id),
+             "president": heads.get(c.id), "next_event": coming.get(c.id), "events_run": ran[c.id]}
             for c in db.scalars(select(Club).where(Club.institution_id == user.institution_id).order_by(Club.name))]
 
 
@@ -72,6 +89,16 @@ class NewClub(BaseModel):
     name: str = Field(min_length=2, max_length=60)
     tagline: str = Field("", max_length=140)
     colour: Literal["cyan", "yellow", "pink", "purple", "orange"] = "cyan"
+    about: str = Field("", max_length=1000)
+    meets: str = Field("", max_length=140)
+
+
+class ClubFace(BaseModel):
+    """What the whole campus sees about a club."""
+
+    tagline: str = Field("", max_length=140)
+    about: str = Field("", max_length=1000)
+    meets: str = Field("", max_length=140)
 
 
 @router.post("", status_code=201)
@@ -90,12 +117,49 @@ def create_club(body: NewClub, user: Me, db: DB):
     return {"id": club.id}
 
 
+@router.patch("/{club_id}")
+def edit_club(club_id: int, body: ClubFace, user: Me, db: DB):
+    club = need_club(db, user, club_id, "lead")
+    club.tagline, club.about, club.meets = body.tagline, body.about, body.meets
+    audit(db, "club_edited", "club", club_id, club.name, actor_id=user.id, club_id=club_id)
+    db.commit()
+    return {"ok": True}
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+
+
+@router.post("/{club_id}/ask", status_code=201)
+def ask_club(club_id: int, body: Question, user: Me, db: DB):
+    """A way to reach a club without knowing anyone in it. Its leads get the question and the asker's email."""
+    club = get_or_404(db, Club, club_id, "club", institution_id=user.institution_id)
+    _throttle(f"ask:{user.id}", limit=5, seconds=600)
+    leads = db.scalars(select(ClubMembership.user_id).where(
+        ClubMembership.club_id == club_id, ClubMembership.status == "active", ClubMembership.role != "member")).all()
+    if not leads:
+        raise conflict("nobody_there", "Nobody runs this club right now. Try the campus office.")
+    tell(db, leads, f"{user.name} asks {club.name}", f"{body.question}\n\nReply to {user.email}", link=f"/clubs/{club_id}")
+    db.commit()
+    return {"ok": True}
+
+
 @router.get("/{club_id}")
 def club_detail(club_id: int, user: Me, db: DB):
     club = get_or_404(db, Club, club_id, "club", institution_id=user.institution_id)
     role = club_role(db, user, club_id) or ("president" if user.campus_role == "admin" else None)
     out = {
         "id": club.id, "name": club.name, "tagline": club.tagline, "colour": club.colour, "my_role": role,
+        "about": club.about, "meets": club.meets,
+        "member_count": db.scalar(select(func.count()).select_from(ClubMembership).where(
+            ClubMembership.club_id == club_id, ClubMembership.status == "active")),
+        "runs_it": [{"user_id": m.user_id, "name": m.user.name, "role": m.role} for m in db.scalars(
+            select(ClubMembership).where(ClubMembership.club_id == club_id, ClubMembership.status == "active",
+                                         ClubMembership.role != "member").order_by(ClubMembership.role.desc(), ClubMembership.id))],
+        "announcements": [{"id": a.id, "title": a.title, "body": a.body, "created_at": a.created_at,
+                           "author": db.get(User, a.author_id).name, "is_public": a.is_public}
+                          for a in db.scalars(select(Announcement).where(Announcement.club_id == club_id).order_by(
+                              Announcement.id.desc()).limit(20)) if role or a.is_public],
         "drives": [drive_out(d) for d in db.scalars(select(RecruitmentDrive).where(
             RecruitmentDrive.club_id == club_id).order_by(RecruitmentDrive.id.desc()))
             if role in ("president", "lead") or (d.is_open and d.closes_at > now())],
@@ -116,9 +180,6 @@ def club_detail(club_id: int, user: Me, db: DB):
         "committee": {"label": current.label, "roles": [
             {"id": r.id, "title": r.title, "responsibilities": r.responsibilities, "name": who[r.user_id]}
             for r in current.roles]} if current else None,
-        "announcements": [{"id": a.id, "title": a.title, "body": a.body, "created_at": a.created_at,
-                           "author": db.get(User, a.author_id).name} for a in db.scalars(select(Announcement).where(
-                               Announcement.club_id == club_id).order_by(Announcement.id.desc()).limit(20))],
         "tasks": [club_task_out(db, t) for t in db.scalars(select(ClubTask).where(
             ClubTask.club_id == club_id).order_by(ClubTask.due_at.nulls_last(), ClubTask.id))],
     }
@@ -207,6 +268,7 @@ class NewAnnouncement(BaseModel):
     title: str = Field(min_length=2, max_length=120)
     body: str = Field(max_length=2000)
     needs_ack: bool = False
+    is_public: bool = False
 
 
 @router.post("/{club_id}/announcements", status_code=201)

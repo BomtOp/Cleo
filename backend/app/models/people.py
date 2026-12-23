@@ -74,6 +74,8 @@ class Club(Base):
     institution_id: Mapped[int] = mapped_column(ForeignKey("institutions.id"))
     name: Mapped[str] = mapped_column(unique=True)
     tagline: Mapped[str] = mapped_column(default="")
+    about: Mapped[str] = mapped_column(default="", server_default="")
+    meets: Mapped[str] = mapped_column(default="", server_default="")  # "Tuesdays at 6, Tech room"
     colour: Mapped[str] = mapped_column(default="cyan")
     memberships: Mapped[list["ClubMembership"]] = relationship(cascade="all, delete-orphan")
 
@@ -136,6 +138,7 @@ class Announcement(Base):
     title: Mapped[str]
     body: Mapped[str]
     needs_ack: Mapped[bool] = mapped_column(default=False)
+    is_public: Mapped[bool] = mapped_column(default=False, server_default="false")  # shown to the whole campus
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
