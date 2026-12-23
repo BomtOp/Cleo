@@ -7,13 +7,13 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from ..core.config import settings
 from ..core.db import now
 from ..core.errors import conflict, forbidden, invalid, not_found
-from ..core.permissions import MANAGE, event_role, get_event
+from ..core.permissions import MANAGE, PUBLIC, event_role, get_event
 from ..core.security import DB, Me
 from ..models import (
     Assignment,
@@ -28,8 +28,9 @@ from ..models import (
     Speaker,
     Task,
 )
-from ..services.push import push_enabled
+from ..services.push import keys, known_service
 from .clubs import get_or_404
+from .identity import _throttle
 from .photos import open_event
 
 router = APIRouter(tags=["comms"])
@@ -48,18 +49,20 @@ class PushUnsubIn(BaseModel):
 
 
 @router.get("/push/public-key")
-def push_public_key():
-    return {"public_key": settings.vapid_public_key, "enabled": push_enabled()}
+def push_public_key(user: Me, db: DB):
+    return {"public_key": keys(db)[0]}
 
 
 @router.get("/push/status")
 def push_status(user: Me, db: DB):
-    count = len(db.scalars(select(PushSubscription.id).where(PushSubscription.user_id == user.id)).all())
-    return {"subscribed": count > 0, "count": count, "enabled": push_enabled()}
+    count = db.scalar(select(func.count()).select_from(PushSubscription).where(PushSubscription.user_id == user.id))
+    return {"subscribed": count > 0, "count": count}
 
 
 @router.post("/push/subscribe", status_code=201)
 def push_subscribe(body: PushSubIn, user: Me, db: DB):
+    if not known_service(body.endpoint):
+        raise invalid("This browser's push service isn't one Cleo knows.")
     existing = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == body.endpoint))
     if existing:
         existing.user_id = user.id
@@ -71,7 +74,7 @@ def push_subscribe(body: PushSubIn, user: Me, db: DB):
     return {"ok": True}
 
 
-@router.delete("/push/subscribe")
+@router.post("/push/unsubscribe")
 def push_unsubscribe(body: PushUnsubIn, user: Me, db: DB):
     sub = db.scalar(select(PushSubscription).where(
         PushSubscription.endpoint == body.endpoint, PushSubscription.user_id == user.id))
@@ -123,7 +126,7 @@ def qa_board(event_id: int, user: Me, db: DB):
             "text": q.text,
             "status": q.status,
             "by": q.user.name,
-            "user_id": q.user_id,
+            "mine": q.user_id == user.id,
             "votes": len(q.votes),
             "my_vote": any(v.user_id == user.id for v in q.votes),
             "created_at": q.created_at,
@@ -166,9 +169,16 @@ def qa_board(event_id: int, user: Me, db: DB):
     }
 
 
+def _still_on(e: Event) -> None:
+    if e.status not in ("approved", "live"):
+        raise conflict("not_on", "This event is over, so questions and polls are closed.")
+
+
 @router.post("/events/{event_id}/qa/questions", status_code=201)
 def ask_live_question(event_id: int, body: NewLiveQuestion, user: Me, db: DB):
     e = open_event(db, user, event_id)
+    _still_on(e)
+    _throttle(f"live-question:{user.id}", 6, 600)
     if body.speaker_id is not None:
         get_or_404(db, Speaker, body.speaker_id, "speaker", event_id=e.id)
     q = LiveQuestion(event_id=e.id, speaker_id=body.speaker_id, user_id=user.id, text=body.text.strip())
@@ -204,12 +214,25 @@ def set_question_status(event_id: int, question_id: int, body: QuestionStatus, u
     return {"ok": True, "status": q.status}
 
 
+@router.delete("/events/{event_id}/qa/questions/{question_id}")
+def remove_question(event_id: int, question_id: int, user: Me, db: DB):
+    """People can take back their own. Organisers can remove anything that shouldn't be on the screen."""
+    e = open_event(db, user, event_id)
+    q = get_or_404(db, LiveQuestion, question_id, "question", event_id=e.id)
+    if q.user_id != user.id and event_role(db, user, e) not in MANAGE:
+        raise forbidden("Only the organisers can remove someone else's question.")
+    db.delete(q)
+    db.commit()
+    return {"ok": True}
+
+
 @router.post("/events/{event_id}/qa/polls", status_code=201)
 def create_poll(event_id: int, body: NewLivePoll, user: Me, db: DB):
     e = get_event(db, user, event_id, *MANAGE)
-    cleaned = [o.strip() for o in body.options if o.strip()]
+    _still_on(e)
+    cleaned = list(dict.fromkeys(o.strip()[:60] for o in body.options if o.strip()))
     if len(cleaned) < 2:
-        raise invalid("too_few_options", "Add at least two choices for the poll.")
+        raise invalid("Add at least two different choices.")
     p = LivePoll(event_id=e.id, created_by=user.id, question=body.question.strip(), options_json=json.dumps(cleaned))
     db.add(p)
     db.commit()
@@ -224,7 +247,7 @@ def vote_poll(event_id: int, poll_id: int, body: PollVoteIn, user: Me, db: DB):
         raise conflict("poll_closed", "This poll is already closed.")
     opts = json.loads(p.options_json)
     if body.option_index >= len(opts):
-        raise invalid("bad_option", "That choice doesn't exist.")
+        raise invalid("That choice doesn't exist.")
     existing = db.get(LivePollVote, (poll_id, user.id))
     if existing:
         existing.option_index = body.option_index
@@ -320,7 +343,7 @@ def _ics_dt(dt) -> str:
 
 @router.get("/public/events/{slug}/calendar.ics")
 def event_calendar(slug: str, db: DB):
-    e = db.scalar(select(Event).where(Event.slug == slug, Event.status.not_in(("draft", "proposed"))))
+    e = db.scalar(select(Event).where(Event.slug == slug, Event.status.in_(PUBLIC)))
     if not e:
         raise not_found("event")
     url = f"{settings.web_origin}/e/{e.slug}"
@@ -336,7 +359,7 @@ def event_calendar(slug: str, db: DB):
         f"DTSTART:{_ics_dt(e.starts_at)}",
         f"DTEND:{_ics_dt(e.ends_at)}",
         f"SUMMARY:{_ics_escape(e.name)}",
-        f"DESCRIPTION:{_ics_escape((e.summary or e.name) + ' — ' + url)}",
+        f"DESCRIPTION:{_ics_escape((e.summary or e.name) + ' ' + url)}",
         f"URL:{url}",
         "END:VEVENT",
         "END:VCALENDAR",
@@ -350,7 +373,7 @@ def event_calendar(slug: str, db: DB):
 
 @router.get("/public/events/{slug}/whatsapp")
 def event_whatsapp_summary(slug: str, db: DB):
-    e = db.scalar(select(Event).where(Event.slug == slug, Event.status.not_in(("draft", "proposed"))))
+    e = db.scalar(select(Event).where(Event.slug == slug, Event.status.in_(PUBLIC)))
     if not e:
         raise not_found("event")
     tz = ZoneInfo(settings.campus_tz)
@@ -372,7 +395,7 @@ def event_whatsapp_summary(slug: str, db: DB):
         lines.append("*Lineup:*")
         for it in items:
             t = it.starts_at.astimezone(tz).strftime("%I:%M %p")
-            lines.append(f"• {t} — {it.title}")
+            lines.append(f"• {t}: {it.title}")
     lines.append("")
     lines.append(f"👉 Register & live updates: {settings.web_origin}/e/{e.slug}")
     return {"text": "\n".join(lines)}

@@ -17,6 +17,9 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | [psycopg](https://pypi.org/project/psycopg/) | 3.3.11 | LGPL-3.0-only |
 | [pydantic-settings](https://pypi.org/project/pydantic-settings/) | 2.16.4 | MIT |
 | [pytest](https://pypi.org/project/pytest/) | 9.2.0 | MIT |
+| [cryptography](https://pypi.org/project/cryptography/) | 51.0.1 | Apache-2.0 OR BSD-3-Clause |
+| [pywebpush](https://pypi.org/project/pywebpush/) | 2.5.0 | MPL-2.0 |
+| [requests](https://pypi.org/project/requests/) | 2.34.2 | Apache 2.0 |
 | [segno](https://pypi.org/project/segno/) | 1.6.6 | BSD License |
 | [sqlalchemy](https://pypi.org/project/sqlalchemy/) | 2.1.10 | MIT |
 | [uvicorn](https://pypi.org/project/uvicorn/) | 0.58.0 | BSD-3-Clause |

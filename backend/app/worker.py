@@ -15,6 +15,7 @@ from .core.history import TASK_DONE, move
 from .models import Assignment, Event, Notification, Payment, Task, User
 from .services import crew, recovery, tickets
 from .services.notify import tell
+from .services.push import push_out
 
 log = logging.getLogger("cleo.worker")
 NO_SHOW_AFTER = timedelta(minutes=10)
@@ -109,7 +110,7 @@ def send_email(to: str, n: Notification) -> None:
 
 
 def run_once() -> None:
-    for job in (expire_offers, free_unpaid_seats, spot_no_shows, escalate, deliver):
+    for job in (expire_offers, free_unpaid_seats, spot_no_shows, escalate, push_out, deliver):
         with SessionLocal() as db:
             try:
                 job(db)

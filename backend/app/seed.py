@@ -7,7 +7,7 @@ from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from .core.db import Base, SessionLocal, now
@@ -612,14 +612,18 @@ def reset() -> None:
         db.execute(text("select pg_advisory_xact_lock(:k)"), {"k": LOCK})
         signed_in = db.execute(select(LoginSession.token_hash, LoginSession.expires_at, User.email).join(
             User, User.id == LoginSession.user_id)).all()
+        buzzes = db.execute(select(PushSubscription.endpoint, PushSubscription.p256dh, PushSubscription.auth, User.email).join(
+            User, User.id == PushSubscription.user_id)).all()
         last = db.scalar(select(func.max(StateTransition.id))) or 0
-        tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+        tables = ", ".join(t.name for t in Base.metadata.sorted_tables if t.name != "push_keys")
         db.execute(text(f"truncate {tables} restart identity cascade"))
         # History ids keep climbing, so open pages notice the reset.
         db.execute(text("select setval(pg_get_serial_sequence('state_transitions', 'id'), :n)"), {"n": last + 1})
         build(db)
         ids = dict(db.execute(select(User.email, User.id)).all())
         db.add_all([LoginSession(token_hash=h, expires_at=x, user_id=ids[mail]) for h, x, mail in signed_in if mail in ids])
+        db.add_all([PushSubscription(endpoint=e, p256dh=p, auth=a, user_id=ids[mail]) for e, p, a, mail in buzzes if mail in ids])
+        db.execute(update(Notification).values(push_status="skipped"))  # made-up history shouldn't buzz anyone
         db.commit()
 
 

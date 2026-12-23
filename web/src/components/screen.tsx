@@ -3,7 +3,7 @@ import { type ApiError, CLEO, eventMenu, type Look, type Mood, myLinks, useLook 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, type ReactNode, useEffect, useState } from 'react';
-import { api, ring, useEventHere, useLooks, useMe, useNews, useToast } from '@/lib/data';
+import { api, ring, signOut, useEventHere, useLooks, useMe, useNews, useToast } from '@/lib/data';
 import { isCalm, setCalm } from '@/lib/spring';
 import { Btn, Face, Figure, Mark, Panel, Switch, Walker } from './ui';
 
@@ -61,7 +61,7 @@ function Bar({ event, club }: { event?: { id: number; name: string; my_role?: st
       {open === 'me' && me && <nav className="panel pop" aria-label="You">
         {myLinks(me.campus_role === 'student').map(([t, h]) => <Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{t}</Link>)}
         <LessMovement />
-        <Link href="/signin" onClick={async (ev) => { ev.preventDefault(); await api.post('/auth/logout'); location.href = '/signin'; }}>Sign out</Link>
+        <Link href="/signin" onClick={async (ev) => { ev.preventDefault(); await signOut(); }}>Sign out</Link>
       </nav>}
     </div>
   );

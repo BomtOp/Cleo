@@ -43,22 +43,35 @@ export function useLive(eventId: number | undefined, on = true) {
 /** A message came in while the site is open: say so here, and through the computer or phone itself if they're looking elsewhere. */
 export function ring(n: { title: string; body: string; link: string }) {
   toast(n.title, n.link ? () => reload(n.link) : undefined, 'Open');
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification(n.title, { body: n.body, icon: '/icon.png', data: n.link })).catch(() => {});
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then((r) => r.showNotification(n.title, { body: n.body, icon: '/icon.png', tag: n.title, data: n.link })).catch(() => {});
 }
 async function subscribeWebPush(reg: ServiceWorkerRegistration) {
   try {
-    const pk = await api.get<{ public_key: string; enabled: boolean }>('/push/public-key');
-    if (!pk.enabled || !pk.public_key || !('pushManager' in reg)) return;
+    if (!('pushManager' in reg)) return;
+    const pk = await api.get<{ public_key: string }>('/push/public-key');
     const pad = '='.repeat((4 - (pk.public_key.length % 4)) % 4);
     const raw = atob((pk.public_key + pad).replace(/-/g, '+').replace(/_/g, '/'));
     const key = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
-    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+    let old = await reg.pushManager.getSubscription();
+    // Signed up under another key, such as before a new database: that one would never arrive.
+    if (old && new Uint8Array(old.options.applicationServerKey ?? new ArrayBuffer(0)).toString() !== key.toString()) { await old.unsubscribe(); old = null; }
+    const sub = old || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
     const j = sub.toJSON();
     if (j.endpoint && j.keys?.p256dh && j.keys?.auth) {
       await api.post('/push/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
     }
   } catch { /* Push is best-effort; in-tab notifications still work. */ }
+}
+
+/** Signing out also stops this browser's pushes, so the next person here doesn't get the last one's messages. */
+export async function signOut() {
+  try {
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+    if (sub) { await api.post('/push/unsubscribe', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+  } catch { /* still sign out */ }
+  await api.post('/auth/logout');
+  location.href = '/signin';
 }
 
 /** Ask once for permission to show messages while another tab is in front or Cleo is closed. Null where the browser can't. */
