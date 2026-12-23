@@ -11,3 +11,5 @@ __pycache__/
 *.tsbuildinfo
 next-env.d.ts
 expo-env.d.ts
+android/
+ios/
