@@ -23,8 +23,10 @@ from ..models import (
     Handover,
     HandoverItem,
     Incident,
+    Payment,
     Registration,
     Resource,
+    Review,
     Risk,
     Runbook,
     RunItem,
@@ -32,8 +34,11 @@ from ..models import (
     Task,
     TaskDependency,
 )
+from ..services import tickets
 from ..services.alerts import showing
 from .clubs import get_or_404
+from .events import rating
+from .reach import club_before, review_out, speakers_out
 
 router = APIRouter(tags=["memory"])
 
@@ -62,6 +67,7 @@ def budget(event_id: int, user: Me, db: DB):
                    "contact": contact(x.contact_id)} for x in lines],
         "totals": {"planned_income": total("income", "planned"), "actual_income": total("income", "actual"),
                    "planned_expense": total("expense", "planned"), "actual_expense": total("expense", "actual")},
+        "tickets": db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(Payment.event_id == e.id, Payment.status == "paid")),
         "promises": [{"id": p.id, "title": p.title, "sponsor": contact(p.contact_id), "due_at": p.due_at,
                       "done_at": p.done_at, "late": p.done_at is None and p.due_at < now()} for p in promises],
         "contacts": [{"id": c.id, "name": c.name, "kind": c.kind} for c in db.scalars(select(Contact).where(
@@ -325,7 +331,12 @@ def public_event(slug: str, db: DB):
     club = db.get(Club, e.club_id)
     return {
         "id": e.id, "name": e.name, "summary": e.summary, "status": e.status, "starts_at": e.starts_at, "ends_at": e.ends_at,
-        "club": club.name, "colour": club.colour, "poster": e.poster, "bring": e.bring, "alerts": showing(db, e), "going": going, "seats_left": max(0, e.capacity - going), "registration_open": e.registration_open,
+        "club": club.name, "colour": club.colour, "poster": e.poster, "bring": e.bring, "alerts": showing(db, e), "going": going, "seats_left": max(0, e.capacity - tickets.taken(db, e.id)), "registration_open": e.registration_open,
+        "price": e.price, "ideas_open": e.ideas_open, "rating": rating(db, Review.event_id == e.id), "club_rating": club_before(db, e),
+        "speakers": speakers_out(db, e),
+        # First names only: this page is open to the whole internet.
+        "reviews": [review_out(x, full_name=False) for x in db.scalars(select(Review).where(
+            Review.event_id == e.id, ~Review.hidden, Review.text != "").order_by(Review.created_at.desc(), Review.id.desc()).limit(4))],
         "schedule": [{"id": i.id, "title": i.title, "ends_at": i.ends_at, "speaker": i.speaker, "starts_at": i.starts_at, "status": i.status,
                       "venue": db.get(Resource, i.resource_id).name if i.resource_id else None}
                      for i in db.scalars(select(RunItem).where(RunItem.event_id == e.id, RunItem.status != "cancelled").order_by(RunItem.starts_at))],

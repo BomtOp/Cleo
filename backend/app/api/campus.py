@@ -14,6 +14,8 @@ from ..models import (
     ClubMembership,
     ClubTask,
     Event,
+    Payment,
+    Permission,
     RecruitmentDrive,
     Registration,
     Task,
@@ -46,7 +48,7 @@ def news(db, user: User, names: dict[int, str], mine: list[int]) -> list[dict]:
     rows = db.execute(select(Announcement, User.name).join(User, User.id == Announcement.author_id).where(
         Announcement.club_id.in_(names), or_(Announcement.is_public, Announcement.club_id.in_(mine)))
         .order_by(Announcement.created_at.desc()).limit(6))
-    return [{"id": a.id, "title": a.title, "body": a.body, "created_at": a.created_at, "author": author,
+    return [{"id": a.id, "title": a.title, "body": a.body, "created_at": a.created_at, "author": author, "is_public": a.is_public,
              "club": {"id": a.club_id, "name": names[a.club_id]}} for a, author in rows]
 
 
@@ -67,6 +69,11 @@ def waiting_for(db, user: User) -> list[dict]:
     for ap in waiting_approvals(user, db):
         if ap["my_turn"]:
             add(f"Approve {ap['event']['name']}", ap["event"]["club"]["name"], "/approvals", "Decide")
+    for p, event in db.execute(select(Permission, Event.name).join(Event, Event.id == Permission.event_id).where(
+            Permission.decider_id == user.id, Permission.status == "waiting", Event.status.not_in(("closed", "cancelled"))).order_by(Permission.id)):
+        add(p.title, f"{event} needs your yes", "/approvals", "Decide", p.needed_by)
+    for p in db.scalars(select(Payment).where(Payment.user_id == user.id, Payment.status == "pending", Payment.holds_until > now())):
+        add(p.label, "Held for you until you pay", f"/me/payments/{p.id}", "Pay", p.holds_until)
     leads = db.scalars(select(ClubMembership.club_id).where(
         ClubMembership.user_id == user.id, ClubMembership.status == "active", ClubMembership.role != "member")).all()
     for club_id, name, count in db.execute(select(Club.id, Club.name, func.count()).join(
