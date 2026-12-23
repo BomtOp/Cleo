@@ -1,0 +1,37 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from . import worker
+from .api import clubs, events, identity, memory, operations, registrations
+from .core.config import settings
+from .core.db import SessionLocal
+from .core.errors import install
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if settings.demo_mode:
+        from .seed import seed_if_empty
+
+        seed_if_empty()
+    stop = worker.start() if settings.run_worker else None
+    yield
+    if stop:
+        stop.set()
+
+
+app = FastAPI(title="Cleo API", lifespan=lifespan)
+install(app)
+for module in (identity, clubs, registrations, operations, memory):
+    app.include_router(module.router)
+for extra in (events.router, events.approvals_router, events.bookings_router):
+    app.include_router(extra)
+
+
+@app.get("/health")
+def health():
+    with SessionLocal() as db:
+        db.execute(text("select 1"))
+    return {"ok": True}
