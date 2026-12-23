@@ -1,0 +1,116 @@
+'use client';
+import { type Alert, away, CLEO, date, first, type Look, type Mood, person, type PosterOf, posterArt, type Snap, type Stamp, timeFull } from '@cleo/shared';
+import Link from 'next/link';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { photoUrl, toast } from '@/lib/data';
+import { isCalm } from '@/lib/spring';
+import { Face, Mark } from './ui';
+
+/* ---- posters ---- */
+const Art = ({ html }: { html: string }) => <span className="art" aria-hidden dangerouslySetInnerHTML={{ __html: html }} />;
+/** A poster for an event: the one its club uploaded, or one Cleo draws. The sticker says when, or that it's on. */
+export function Poster({ e, href, big }: { e: PosterOf; href?: string; big?: boolean }) {
+  const inner = <>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {e.poster ? <img className="art" src={photoUrl(e.poster, !big)} alt={`Poster for ${e.name}`} /> : <Art html={posterArt(e.name, e.colour)} />}
+    <span className={`sticker ${e.status === 'live' ? 'on' : ''}`}>{e.status === 'live' ? 'On now!' : e.status === 'closed' ? 'Been and gone' : date(e.starts_at)}</span>
+    {!e.poster && <span className="plate">{e.name}{!big && e.status !== 'closed' && <small>{e.status === 'live' ? `Until it's over` : `${timeFull(e.starts_at)}, ${away(e.starts_at)}`}</small>}</span>}
+  </>;
+  const c = `poster ${big ? 'big-one' : ''} ${e.poster ? 'own' : ''}`;
+  return href ? <Link className={c} href={href}>{inner}</Link> : <div className={c}>{inner}</div>;
+}
+/** Posters side by side, to flick through. */
+export const Rail = ({ label, children }: { label: string; children: ReactNode }) => <section className="rail span2" aria-label={label} tabIndex={0}>{children}</section>;
+export const Wall = ({ children }: { children: ReactNode }) => <div className="wall">{children}</div>;
+/** Uses the whole width on a computer. */
+export const Wide = ({ children }: { children: ReactNode }) => <div className="span2 stack">{children}</div>;
+
+/* ---- alerts ---- */
+export const Alarm = ({ a, end }: { a: Alert; end?: ReactNode }) => (
+  <div className={`alarm ${a.kind}`} role={a.kind === 'emergency' ? 'alert' : 'status'}><Mark is={a.kind === 'emergency' ? 'bad' : 'time'} /><span><b>{a.title}</b>{a.body && <>{a.body} </>}<small>{away(a.created_at)}</small></span>{end}</div>
+);
+export const Alarms = ({ list }: { list?: Alert[] }) => (list?.length ? <div className="span2 alarms">{list.map((a) => <Alarm key={a.id} a={a} />)}</div> : null);
+export const Call = ({ phone, label }: { phone: string; label: string }) => <a className="btn sm call" href={`tel:${phone.replace(/ /g, '')}`} aria-label={`Call ${label}`}>{phone}</a>;
+
+/* ---- a box you tick ---- */
+export function Tick({ on, label, flip }: { on: boolean; label: string; flip?: () => void }) {
+  const face = <svg viewBox="0 0 24 24" aria-hidden><path d="M5 12.500l5 5L19.500 7" /></svg>;
+  return flip ? <button type="button" className="tick" role="checkbox" aria-checked={on} aria-label={label} onClick={flip}>{face}</button> : <span className="tick" role="img" aria-label={on ? 'Done' : 'Not yet'} data-on={on}>{face}</span>;
+}
+
+/* ---- photos ---- */
+/** Make a picture small enough to send on a weak signal, and turn it into text the server can read. */
+async function pack(file: File): Promise<string> {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const by = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * by);
+  canvas.height = Math.round(img.height * by);
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.82);
+}
+export function PickPhoto({ children, go, busy, pick }: { children: ReactNode; go?: boolean; busy?: boolean; pick: (data: string) => void }) {
+  return <label className={`btn pickphoto ${go ? 'go' : ''}`} aria-busy={busy}>{children}
+    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (file) pack(file).then(pick, () => toast("That file isn't a picture we can open"));
+    }} /></label>;
+}
+// eslint-disable-next-line @next/next/no-img-element
+export const Preview = ({ data, alt }: { data: string; alt: string }) => <img className="preview" src={data} alt={alt} />;
+export function Snaps({ list, open }: { list: Snap[]; open: (id: number) => void }) {
+  return <ul className="snaps">{list.map((p, i) => <li key={p.id} style={{ '--tilt': `${[-2, 1.5, -1, 2.2, 0.8, -1.8][i % 6]}deg` } as React.CSSProperties}><button type="button" onClick={() => open(p.id)} aria-label={`Photo by ${p.by}${p.caption ? `: ${p.caption}` : ''}`}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={photoUrl(p.key, true)} alt="" loading="lazy" style={{ aspectRatio: '1' }} className={p.hidden ? 'gone' : ''} />
+    <span>{p.caption || first(p.by)}</span>{!!p.loves && <i className={p.loved ? 'loved' : ''}>♥ {p.loves}</i>}</button></li>)}</ul>;
+}
+// eslint-disable-next-line @next/next/no-img-element
+export const BigSnap = ({ p }: { p: Snap }) => <img className="preview" src={photoUrl(p.key)} alt={p.caption || `Photo by ${p.by}`} width={p.width} height={p.height} />;
+
+/* ---- chat ---- */
+/** The conversation, kept scrolled to the newest message unless someone is reading back. */
+export function Talk({ last, children }: { last: number; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const low = useRef(true);
+  useEffect(() => { if (low.current) box.current?.scrollTo({ top: box.current.scrollHeight }); }, [last]);
+  return <div ref={box} className="talk" role="log" aria-label="Messages" tabIndex={0} onScroll={(e) => { const b = e.currentTarget; low.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; }}>{children}</div>;
+}
+export const Bubble = ({ id, name, mine, at, loud, children }: { id: number; name: string; mine?: boolean; at: string; loud?: boolean; children: ReactNode }) => (
+  <div className={`bub ${mine ? 'me' : ''} ${loud ? 'loud' : ''}`}>{!mine && <Face id={id} />}<div><small>{mine ? 'You' : name}, {timeFull(at)}</small><div className="said">{children}</div></div></div>
+);
+
+/* ---- playful ---- */
+export const Stamps = ({ list }: { list: Stamp[] }) => <ul className="stamps">{list.map((s, i) => <li key={s.key} className={s.got ? 'got' : ''} style={{ '--tilt': `${[-6, 4, -3, 7, -5, 3][i % 6]}deg` } as React.CSSProperties}><i aria-hidden>{s.got ? '★' : i + 1}</i><b>{s.title}</b><small>{s.got ? 'Got it' : s.how}</small></li>)}</ul>;
+export const Swatches = ({ label, list, on, pick }: { label: string; list: string[]; on: string; pick: (c: string) => void }) => <div className="swatches" role="group" aria-label={label}>{list.map((c, i) => <button key={c} type="button" aria-pressed={on === c} aria-label={`${label} ${i + 1}`} style={{ background: c }} onClick={() => pick(c)} />)}</div>;
+/** The avatar being edited, on its own little stage. It hops each time something changes. */
+export function Mirror({ look, mood = 'happy' }: { look: Look; mood?: Mood }) {
+  return <div className="mirror"><span key={isCalm() ? 0 : JSON.stringify(look)} className="fig hop wave" aria-hidden dangerouslySetInnerHTML={{ __html: person(look, mood) }} /></div>;
+}
+const SHOUTS = ['WOW', 'YES', 'BOOM', 'WOO', 'HEY', 'MORE'];
+/** Tap as fast as you like. Taps are gathered up and sent together, so a loud room doesn't mean a thousand requests. */
+export function CheerBtn({ total, left, send }: { total: number; left: number; send: (n: number) => Promise<unknown> }) {
+  const [shouts, setShouts] = useState<{ id: number; x: number; text: string }[]>([]);
+  const [taps, setTaps] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const waiting = useRef(0);
+  const latest = useRef(send);
+  latest.current = send;
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const flush = () => { const n = waiting.current; waiting.current = 0; latest.current(n).finally(() => setTaps((t) => Math.max(0, t - n))); };
+  const tap = () => {
+    if (left - taps <= 0) return;
+    waiting.current++;
+    setTaps(taps + 1);
+    const id = Date.now() + Math.random();
+    if (!isCalm()) { setShouts((s) => [...s.slice(-8), { id, x: 10 + Math.random() * 75, text: SHOUTS[Math.floor(Math.random() * SHOUTS.length)] }]); setTimeout(() => setShouts((s) => s.filter((x) => x.id !== id)), 900); }
+    clearTimeout(timer.current);
+    if (waiting.current >= 10) flush(); else timer.current = setTimeout(flush, 700);
+  };
+  return <div className="cheerbox">{shouts.map((s) => <span key={s.id} className="shout" style={{ left: `${s.x}%` }} aria-hidden>{s.text}!</span>)}
+    <button type="button" className="btn cheerbtn" onClick={tap} disabled={left - taps <= 0}>{left - taps > 0 ? 'Cheer!' : "You've lost your voice"}</button><p aria-live="off"><b>{total + taps}</b> cheers so far</p></div>;
+}
+export const Peek = ({ mood = 'happy' as Mood }) => <span className="peekin" aria-hidden dangerouslySetInnerHTML={{ __html: person({ ...CLEO, board: 0 }, mood) }} />;

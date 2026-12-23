@@ -1,5 +1,5 @@
 'use client';
-import { type Look, lookFor, mark, type Mood, person, pixel, type Status } from '@cleo/shared';
+import { type Look, mark, type Mood, person, pixel, type Status, useLook } from '@cleo/shared';
 import Link from 'next/link';
 import { type ReactNode, useId } from 'react';
 
@@ -9,7 +9,7 @@ const Svg = ({ html, className }: { html: string; className?: string }) => <span
 export const Mark = ({ is }: { is: Status }) => <Svg className="mark" html={mark(is)} />;
 export const Tag = ({ is, children }: { is: Status; children: ReactNode }) => <span className="tag"><Mark is={is} />{children}</span>;
 export const Figure = ({ look, mood = 'happy', className = '' }: { look: Look; mood?: Mood; className?: string }) => <Svg className={`fig ${className}`} html={person(look, mood)} />;
-export const Face = ({ id }: { id: number }) => <Svg className="face" html={person(lookFor(id))} />;
+export const Face = ({ id }: { id: number }) => <Svg className="face" html={person(useLook(id))} />;
 export const Walker = ({ colour }: { colour: string }) => <Svg className="px" html={pixel(colour)} />;
 
 /** The website's building blocks. The phone app has the same names with the same props, so screens can be shared. */
