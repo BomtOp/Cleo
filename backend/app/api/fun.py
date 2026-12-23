@@ -119,7 +119,7 @@ def squads(event_id: int, user: Me, db: DB):
     for s in db.scalars(select(Squad).where(Squad.event_id == e.id).order_by(Squad.id)):
         mine = any(m.user_id == user.id for m in s.members)
         out.append({"id": s.id, "name": s.name, "meet": s.meet, "size": s.size, "count": len(s.members), "mine": mine,
-                    "people": [{"id": m.user_id, "name": m.user.name} for m in s.members] if mine else []})
+                    "people": [{"id": m.user_id, "name": m.user.name, "handles": m.user.handles} for m in s.members] if mine else []})
     return sorted(out, key=lambda s: (not s["mine"], s["count"] >= s["size"]))
 
 

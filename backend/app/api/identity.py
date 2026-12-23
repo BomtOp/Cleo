@@ -36,6 +36,9 @@ _attempts: dict[str, deque] = defaultdict(deque)
 
 
 def _throttle(key: str, limit: int = 10, seconds: int = 300, count: bool = True) -> None:
+    if len(_attempts) > 10_000:  # forget people we haven't heard from in an hour
+        for k in [k for k, v in _attempts.items() if not v or v[-1] < time.monotonic() - 3600]:
+            del _attempts[k]
     tries = _attempts[key]
     while tries and tries[0] < time.monotonic() - seconds:
         tries.popleft()
@@ -177,6 +180,27 @@ def save_profile(body: Profile, user: Me, db: DB):
     db.commit()
     db.refresh(user)
     return profile_out(user)
+
+
+Handle = Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{0,60}$")]
+Site = Literal["instagram", "x", "linkedin", "youtube"]
+
+
+class Handles(BaseModel):
+    handles: dict[Site, Handle]
+
+
+@router.get("/me/handles")
+def my_handles(user: Me):
+    return user.handles
+
+
+@router.put("/me/handles")
+def save_handles(body: Handles, user: Me, db: DB):
+    """Names only, no passwords or sign-ins: Cleo never posts for anyone."""
+    user.handles = {k: v for k, v in body.handles.items() if v}
+    db.commit()
+    return user.handles
 
 
 class Look(BaseModel):

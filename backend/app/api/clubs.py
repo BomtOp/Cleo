@@ -39,7 +39,7 @@ from ..models import (
 )
 from ..services import bookings
 from ..services.notify import tell
-from .identity import _throttle, profile_out
+from .identity import Handle, Site, _throttle, profile_out
 
 router = APIRouter(prefix="/clubs", tags=["clubs"])
 Role = Literal["president", "lead", "member"]
@@ -99,6 +99,7 @@ class ClubFace(BaseModel):
     tagline: str = Field("", max_length=140)
     about: str = Field("", max_length=1000)
     meets: str = Field("", max_length=140)
+    handles: dict[Site, Handle] | None = None
 
 
 @router.post("", status_code=201)
@@ -121,6 +122,8 @@ def create_club(body: NewClub, user: Me, db: DB):
 def edit_club(club_id: int, body: ClubFace, user: Me, db: DB):
     club = need_club(db, user, club_id, "lead")
     club.tagline, club.about, club.meets = body.tagline, body.about, body.meets
+    if body.handles is not None:
+        club.handles = {k: v for k, v in body.handles.items() if v}
     audit(db, "club_edited", "club", club_id, club.name, actor_id=user.id, club_id=club_id)
     db.commit()
     return {"ok": True}
@@ -150,7 +153,7 @@ def club_detail(club_id: int, user: Me, db: DB):
     role = club_role(db, user, club_id) or ("president" if user.campus_role == "admin" else None)
     out = {
         "id": club.id, "name": club.name, "tagline": club.tagline, "colour": club.colour, "my_role": role,
-        "about": club.about, "meets": club.meets,
+        "about": club.about, "meets": club.meets, "handles": club.handles,
         "member_count": db.scalar(select(func.count()).select_from(ClubMembership).where(
             ClubMembership.club_id == club_id, ClubMembership.status == "active")),
         "runs_it": [{"user_id": m.user_id, "name": m.user.name, "role": m.role} for m in db.scalars(
@@ -269,11 +272,14 @@ class NewAnnouncement(BaseModel):
     body: str = Field(max_length=2000)
     needs_ack: bool = False
     is_public: bool = False
+    event_id: int | None = None  # the event it's about
 
 
 @router.post("/{club_id}/announcements", status_code=201)
 def announce(club_id: int, body: NewAnnouncement, user: Me, db: DB):
     club = need_club(db, user, club_id, "lead")
+    if body.event_id and not db.get(EventClub, (body.event_id, club_id)):
+        raise not_found("event")
     db.add(Announcement(club_id=club_id, author_id=user.id, **body.model_dump()))
     members = db.scalars(select(ClubMembership.user_id).where(
         ClubMembership.club_id == club_id, ClubMembership.status == "active", ClubMembership.user_id != user.id))
