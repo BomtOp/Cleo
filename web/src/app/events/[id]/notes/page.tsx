@@ -50,7 +50,7 @@ export default function Notes() {
   return (
     <Screen title={event.data?.status === 'live' ? 'How it’s going' : 'How it went'} event={event.data} needs={[event, read]}
       empty={read.data && !steps.length && { title: 'Nothing to look back on', say: 'Every change to this event shows up here so you can replay it.', action: <Btn go href={`/events/${id}/plan`}>Open the plan</Btn> }}
-      scene={shown.length > 1 ? <Bunting poles={shown.map((t) => ({ name: (names.get(t) ?? '').split(' ').slice(0, 2).join(' '), is: states.has(t) ? look(states.get(t)!) : 'time' }))} /> : undefined}>
+      scene={shown.length > 1 ? <Bunting poles={shown.map((t) => ({ name: (names.get(t) ?? ''), is: states.has(t) ? look(states.get(t)!) : 'time' }))} /> : undefined}>
       <Panel title={now && time(now.at)}>
         {now && <><p className="big" aria-live="polite" style={{ minHeight: '2.8em' }}>{now.summary}</p><small>{now.actor}, {when(now.at)}</small></>}
         <input type="range" min={0} max={steps.length - 1} value={at} aria-label="Replay the event" aria-valuetext={now && `${time(now.at)}, ${now.summary}`} onChange={(e) => go(Number(e.target.value))} />

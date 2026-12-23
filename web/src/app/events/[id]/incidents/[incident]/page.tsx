@@ -24,7 +24,8 @@ export default function Problem() {
 
   const closed = CLOSED.includes(i.status);
   const options = i.plans.filter((p) => p.status === 'awaiting_approval').sort((a, b) => a.rank - b.rank);
-  const running = i.plans.find((p) => p.status === 'approved');
+  // The changes are made at once, but the problem isn't over until whoever was asked says yes.
+  const running = i.status === 'recovering' ? i.plans.find((p) => ['approved', 'completed'].includes(p.status)) : undefined;
   const used = i.plans.find((p) => p.status === 'completed');
   const turned = i.plans.filter((p) => ['rejected', 'failed'].includes(p.status));
   const chosen: RecoveryOption | undefined = options.find((p) => p.id === pick) ?? options[0];
@@ -35,7 +36,7 @@ export default function Problem() {
 
   return (
     <Screen title={title} event={event.data ?? { id, name: i.event_name }} needs={[read]}
-      scene={hits.length > 1 ? <Bunting poles={hits.slice(0, 5).map((x, k) => ({ name: x.title.split(' ').slice(0, 2).join(' '), is: closed ? 'ok' : k ? 'time' : 'bad' }))} slack={hits.map(() => (closed ? 0 : running ? 16 : 40))} /> : undefined}>
+      scene={hits.length > 1 ? <Bunting poles={hits.slice(0, 5).map((x, k) => ({ name: x.title, is: closed ? 'ok' : k ? 'time' : 'bad' }))} slack={hits.map(() => (closed ? 0 : running ? 16 : 40))} /> : undefined}>
       <Panel>
         <p className="big">{i.title}.</p>
         <p>{i.description}</p>
@@ -63,7 +64,7 @@ export default function Problem() {
           <Acts><Btn aria-busy={busy} disabled={note.trim().length < 3} onClick={() => post(`/incidents/${n}/close`, { how: 'resolved', note }, 'Closed')}>I fixed it myself</Btn></Acts></More>}
       </Panel>
       <div className="stack">
-        <Panel title="What it holds up">{hits.length ? <Rows>{hits.map((x) => <Row key={x.task_id} title={x.title} detail={x.reason} end={<Tag is={closed ? 'ok' : x.effect === 'blocked' ? 'bad' : 'time'}>{closed ? 'Clear' : x.effect === 'blocked' ? 'Stuck' : 'At risk'}</Tag>} />)}</Rows> : <None>No jobs are affected.</None>}
+        <Panel title={closed ? 'What it held up' : 'What it holds up'}>{hits.length ? <Rows>{hits.map((x) => <Row key={x.task_id} title={x.title} detail={closed ? undefined : x.reason} end={<Tag is={closed ? 'ok' : x.effect === 'blocked' ? 'bad' : 'time'}>{closed ? 'Clear' : x.effect === 'blocked' ? 'Stuck' : 'At risk'}</Tag>} />)}</Rows> : <None>No jobs are affected.</None>}
           {!!i.sessions.length && !closed && <Why items={i.sessions.map((x) => ['time', `${x.title} is due at ${time(x.starts_at)}`])} />}</Panel>
         <Panel title="So far">
           <Rows>{i.history.map((h) => <Row key={h.id} lead={<time>{time(h.at)}</time>} title={h.summary} />)}</Rows>

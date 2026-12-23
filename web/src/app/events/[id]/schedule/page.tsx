@@ -22,7 +22,7 @@ export default function Programme() {
   const focus = list.find((i) => i.id === chosen) ?? now ?? next;
   return (
     <Screen wide title={now ? now.title : next ? `Next: ${next.title}` : list.length ? "That's a wrap" : 'The programme'} event={event.data} needs={[event, items]}
-      scene={list.length ? <Bunting poles={list.slice(-6).map((i) => ({ name: i.title.split(/[:,]/)[0].split(' ').slice(0, 2).join(' '), is: i.status === 'done' || i.status === 'live' ? 'ok' : i.readiness?.urgent ? 'bad' : i.readiness?.ready ? 'ok' : 'time' }))} /> : undefined}>
+      scene={list.length ? <Bunting poles={list.slice(-6).map((i) => ({ name: i.title.split(/[:,]/)[0], is: i.status === 'done' || i.status === 'live' ? 'ok' : i.readiness?.urgent ? 'bad' : i.readiness?.ready ? 'ok' : 'time' }))} /> : undefined}>
       <Panel title="Running order">
         {list.length ? <Rows>{list.map((i) => {
           const late = i.status === 'scheduled' && +new Date(i.starts_at) < Date.now();

@@ -69,7 +69,7 @@ export default function PlanPage() {
   const locked = ['closed', 'cancelled'].includes(event.data?.status ?? '');
   return (
     <Screen wide title={title} event={event.data} needs={[event, plan]}
-      scene={chain.length ? <Bunting poles={chain.map((t) => ({ name: t.title.split(' ').slice(0, 2).join(' '), is: moves[t.id] ? 'bad' : status('task', t.status)[0] }))} slack={chain.slice(1).map((t) => moves[t.id] ?? 18)} /> : undefined}>
+      scene={chain.length ? <Bunting poles={chain.map((t) => ({ name: t.title, is: moves[t.id] ? 'bad' : status('task', t.status)[0] }))} slack={chain.slice(1).map((t) => moves[t.id] ?? 18)} /> : undefined}>
       <Panel>
         <div className="tabs" style={{ marginBottom: 12 }}>
           <button className="chip" aria-pressed={view === 'times'} onClick={() => setView('times')}>By time</button><button className="chip" aria-pressed={view === 'map'} onClick={() => setView('map')}>What waits on what</button>

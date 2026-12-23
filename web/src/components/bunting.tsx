@@ -46,7 +46,7 @@ export function Bunting({ poles, slack }: { poles: Pole[]; slack?: number[] }) {
         {poles.map((p, i) => (
           <div key={i}>
             <span aria-hidden style={{ position: 'absolute', left: x(i) - 14, top: 12, width: 28, height: 28 }} dangerouslySetInnerHTML={{ __html: mark(p.is) }} />
-            <span className="who pole" style={{ left: x(i), top: 149, maxWidth: gap || W }}>{p.name}</span>
+            <span className={`who pole ${gap < 84 ? 'tight' : ''}`} style={{ left: x(i), top: 149, maxWidth: gap || W }}>{p.name}</span>
           </div>
         ))}
       </>}

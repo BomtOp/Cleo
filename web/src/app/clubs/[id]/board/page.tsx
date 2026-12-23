@@ -55,7 +55,7 @@ function Month({ club }: { club?: Club }) {
   const busy = list.filter((d) => items.has(d.toDateString()));
   return <Panel title={start.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}>
     <div className="month" aria-hidden>{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <small key={i}>{d}</small>)}{Array.from({ length: blanks }, (_, i) => <span key={`b${i}`} />)}
-      {list.map((d) => { const has = items.get(d.toDateString()); return <span key={+d} className={`${has?.some((x) => x.event) ? 'ev' : has ? 'due' : ''} ${d.toDateString() === now.toDateString() ? 'now' : ''}`}>{d.getDate()}</span>; })}</div>
+      {list.map((d) => { const has = items.get(d.toDateString()); return <span key={+d} className={`${has?.some((x) => x.event) ? 'ev' : has ? 'due' : ''} ${d.toDateString() === now.toDateString() ? 'today' : ''}`}>{d.getDate()}</span>; })}</div>
     {busy.length ? <Rows>{busy.map((d) => <Row key={+d} lead={<time>{d.getDate()}</time>} title={items.get(d.toDateString())!.map((x) => x.name).join(', ')} />)}</Rows> : <None>Nothing this month.</None>}
     <div style={{ display: 'flex', justifyContent: 'space-between' }}><TextBtn onClick={() => setShift(shift - 1)}>Month before</TextBtn><TextBtn onClick={() => setShift(shift + 1)}>Month after</TextBtn></div></Panel>;
 }

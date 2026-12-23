@@ -85,11 +85,12 @@ function Stage({ spots, choose, chosen }: { spots: Spot[]; choose: (id: number) 
   const size = W < 700 ? 0.62 : 0.8;
   const most = Math.max(3, Math.floor(W / (W < 700 ? 62 : 96)));
   const rows = { work: spots.filter((s) => s.where === 'work'), free: spots.filter((s) => s.where === 'free') };
+  const hidden = Math.max(0, rows.work.length - most) + Math.max(0, rows.free.length - most);
   return (
     <div className="set" ref={ref}>
       <div className="tier" style={{ top: 140, height: 50, left: '-100vw', right: '-100vw' }} />
-      {(['work', 'free'] as const).map((k) => <span key={k} className="tn" style={{ top: k === 'work' ? 8 : 200, left: 20 }}>{k === 'work' ? 'On a job' : 'Free'}{rows[k].length > most && `, ${rows[k].length - most} more not shown`}</span>)}
-      {W > 0 && (['work', 'free'] as const).flatMap((k) => { const list = rows[k].slice(0, most); const gap = Math.min(118, (W - 16) / Math.max(1, list.length)); return list.map((s, i) => <Jumper key={s.id} s={s} x={W / 2 + (i - (list.length - 1) / 2) * gap} y={(k === 'work' ? 140 : 272) - 126 * size} size={size} gap={gap} choose={choose} on={chosen === s.id} />); })}
+      <span className="tn" style={{ top: 8, left: 20 }}>On a job up here, free below{hidden > 0 && `. ${hidden} more don't fit`}</span>
+      {W > 0 && (['work', 'free'] as const).flatMap((k) => { const list = rows[k].slice(0, most); const gap = Math.min(118, (W - 16) / Math.max(1, list.length)); return list.map((s, i) => <Jumper key={s.id} s={s} x={W / 2 + (i - (list.length - 1) / 2) * gap} y={k === 'work' ? 140 - 126 * size : 272 - 126 * 0.62} size={k === 'work' ? size : 0.62} gap={gap} choose={choose} on={chosen === s.id} />); })}
     </div>
   );
 }
