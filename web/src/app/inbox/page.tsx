@@ -1,0 +1,22 @@
+'use client';
+import { away, type Notifications } from '@cleo/shared';
+import Link from 'next/link';
+import { Screen } from '@/components/screen';
+import { Acts, Btn, None, Oops, Panel, Row, Rows, Tag, TextBtn } from '@/components/ui';
+import { api, useAct, useApi } from '@/lib/data';
+
+export default function Inbox() {
+  const read = useApi<Notifications>('/notifications');
+  const { act, error, busy } = useAct();
+  const all = read.data?.items ?? [];
+  const ask = all.filter((n) => n.needs_ack && !n.acked_at);
+  const rest = all.filter((n) => !ask.includes(n));
+  const row = (n: Notifications['items'][number]) => <Row key={n.id} title={n.link ? <Link href={n.link}>{n.title}</Link> : n.title} detail={<>{n.body && <>{n.body}<br /></>}{away(n.created_at)}</>}
+    end={n.needs_ack && !n.acked_at ? <TextBtn onClick={() => act(() => api.post(`/notifications/${n.id}/ack`))}>Got it</TextBtn> : !n.read_at ? <Tag is="time">New</Tag> : null} />;
+  return (
+    <Screen title={ask.length ? `${ask.length} waiting for you` : read.data?.unread ? `${read.data.unread} new` : 'All caught up'} needs={[read]} empty={!all.length && { title: 'Nothing yet', say: "Messages about your shifts, clubs and events land here. Only what's meant for you." }}>
+      {!!ask.length && <Panel title="They need to know you saw this"><Rows>{ask.map((n) => row(n))}</Rows><Oops>{error}</Oops></Panel>}
+      <Panel title="Everything else">{rest.length ? <Rows>{rest.map((n) => row(n))}</Rows> : <None>Nothing else.</None>}{!!read.data?.unread && <Acts><Btn aria-busy={busy} onClick={() => act(() => api.post('/notifications/read'))}>Mark all as read</Btn></Acts>}</Panel>
+    </Screen>
+  );
+}
