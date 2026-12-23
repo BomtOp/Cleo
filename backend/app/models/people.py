@@ -32,6 +32,7 @@ class User(Base):
     shared_pool: Mapped[bool] = mapped_column(default=False)
     max_hours: Mapped[int] = mapped_column(default=8)
     look: Mapped[dict | None] = mapped_column(JSONB)  # their avatar; empty means Cleo draws one from the id
+    handles: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # {"instagram": "name"}
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     skills: Mapped[list["UserSkill"]] = relationship(foreign_keys="UserSkill.user_id", cascade="all, delete-orphan")
     availability: Mapped[list["Availability"]] = relationship(cascade="all, delete-orphan")
@@ -78,6 +79,7 @@ class Club(Base):
     about: Mapped[str] = mapped_column(default="", server_default="")
     meets: Mapped[str] = mapped_column(default="", server_default="")  # "Tuesdays at 6, Tech room"
     colour: Mapped[str] = mapped_column(default="cyan")
+    handles: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     memberships: Mapped[list["ClubMembership"]] = relationship(cascade="all, delete-orphan")
 
 
@@ -140,6 +142,7 @@ class Announcement(Base):
     body: Mapped[str]
     needs_ack: Mapped[bool] = mapped_column(default=False)
     is_public: Mapped[bool] = mapped_column(default=False, server_default="false")  # shown to the whole campus
+    event_id: Mapped[int | None] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"))  # the event it's about
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

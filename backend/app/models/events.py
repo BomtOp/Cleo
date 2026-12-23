@@ -13,7 +13,7 @@ PERIOD = literal_column("tstzrange(starts_at, ends_at)")
 
 class Event(Base):
     __tablename__ = "events"
-    __table_args__ = (CheckConstraint("ends_at > starts_at", name="order"),)
+    __table_args__ = (CheckConstraint("ends_at > starts_at", name="order"), CheckConstraint("price >= 0", name="price"))
     id: Mapped[int] = mapped_column(primary_key=True)
     institution_id: Mapped[int] = mapped_column(ForeignKey("institutions.id"))
     club_id: Mapped[int] = mapped_column(ForeignKey("clubs.id"), index=True)
@@ -30,6 +30,9 @@ class Event(Base):
     lessons: Mapped[str] = mapped_column(default="")
     bring: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default="{}")  # what to carry
     poster: Mapped[str] = mapped_column(default="", server_default="")  # the key of its photo
+    price: Mapped[int] = mapped_column(default=0, server_default="0")  # whole rupees; 0 is free
+    ideas_open: Mapped[bool] = mapped_column(default=False, server_default="false")  # the suggestion box
+    ideas_prompt: Mapped[str] = mapped_column(default="", server_default="")
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -236,9 +239,10 @@ class Registration(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    status: Mapped[str] = mapped_column(default="confirmed")  # confirmed | waitlisted | cancelled
+    status: Mapped[str] = mapped_column(default="confirmed")  # confirmed | held (being paid for) | waitlisted | cancelled
     ticket_code: Mapped[str] = mapped_column(unique=True)
     checked_in_at: Mapped[datetime | None]
+    share_id: Mapped[int | None] = mapped_column(ForeignKey("share_links.id", ondelete="SET NULL"))  # whose link they came through
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     user: Mapped[User] = relationship()
 
