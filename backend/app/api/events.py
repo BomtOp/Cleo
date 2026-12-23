@@ -499,6 +499,10 @@ def crew_board(event_id: int, user: Me, db: DB):
         Task.event_id == e.id, SwapRequest.status.in_(("asked", "agreed")))).all() if manager else []
     who = names(db, [s.to_user_id for s in swaps])
     return {
+        # Everyone who could be asked, with the hours they said they're free. Organisers only.
+        "people": [{"id": p.id, "name": p.name, "max_hours": p.max_hours,
+                    "free": [{"starts_at": s.starts_at, "ends_at": s.ends_at} for s in p.availability]}
+                   for p in crew.load_people(db, e) if p.eligible] if manager else [],
         "assignments": [{
             "id": a.id, "task_id": a.task_id, "user_id": a.user_id, "name": a.user.name, "status": a.status,
             "starts_at": a.starts_at, "ends_at": a.ends_at, "offer_expires_at": a.offer_expires_at,
@@ -644,8 +648,20 @@ def event_resources(event_id: int, user: Me, db: DB):
         "bookings": [{"id": b.id, "status": b.status, "starts_at": b.starts_at, "ends_at": b.ends_at,
                       "task_id": b.task_id, "resource": resource_out(b.resource, db)} for b in rows],
         "resources": [resource_out(r, db) for r in everything],
+        "busy": busy_slots(db, e),
         "watch": pressure(db, e),
     }
+
+
+def busy_slots(db, e: Event) -> list[dict]:
+    """Who has what around this event, so people pick a free slot instead of finding out by being refused."""
+    margin = timedelta(hours=6)
+    rows = db.execute(select(Booking, Event.id, Club.name).join(Event, Event.id == Booking.event_id).join(
+        Club, Club.id == Event.club_id).join(Resource, Resource.id == Booking.resource_id).where(
+        Resource.institution_id == e.institution_id, Booking.status.in_(("requested", "confirmed")),
+        Booking.starts_at < e.ends_at + margin, Booking.ends_at > e.starts_at - margin).order_by(Booking.starts_at)).all()
+    return [{"id": b.id, "resource_id": b.resource_id, "starts_at": b.starts_at, "ends_at": b.ends_at,
+             "club": club, "mine": event_id == e.id, "status": b.status} for b, event_id, club in rows]
 
 
 def pressure(db, e: Event) -> list[dict]:

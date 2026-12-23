@@ -211,10 +211,15 @@ def _incident(db, user: User, incident_id: int, *roles: str) -> tuple[Incident, 
     return i, get_event(db, user, i.event_id, *roles)
 
 
+def _asks(plan: RecoveryPlan) -> list[int]:
+    return [a.params["user_id"] for a in plan.actions if a.kind == "offer"]
+
+
 @router.get("/incidents/{incident_id}")
 def incident_detail(incident_id: int, user: Me, db: DB):
     i, e = _incident(db, user, incident_id, *INSIDE)
     who = names(db, [i.reporter_id, i.owner_id, *(p.decided_by for p in i.plans)])
+    asked = names(db, [u for p in i.plans for u in _asks(p)])
     hit = {x.task_id for x in i.impacts if x.effect != "safe"}
     items = db.scalars(select(RunItem).where(
         RunItem.event_id == e.id, RunItem.status == "scheduled",
@@ -234,7 +239,9 @@ def incident_detail(incident_id: int, user: Me, db: DB):
         "sessions": [{"id": r.id, "title": r.title, "starts_at": r.starts_at} for r in items],
         "plans": [{"id": p.id, "rank": p.rank, "title": p.title, "status": p.status, "reasons": p.reasons,
                    "tradeoffs": p.tradeoffs, "decided_by": who.get(p.decided_by), "note": p.decision_note,
-                   "waiting": any(a.status == "waiting" for a in p.actions)}
+                   "waiting": any(a.status == "waiting" for a in p.actions),
+                   # Who this option would ask, so a client can show the person instead of only a sentence.
+                   "people": [{"id": u, "name": asked.get(u, "")} for u in _asks(p)]}
                   for p in i.plans if p.status != "stale"],
         "history": [{"id": h.id, "at": h.at, "summary": h.summary} for h in history],
     }
