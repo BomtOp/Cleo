@@ -41,6 +41,7 @@ TOPICS = {
     "who": "who guest guests speaker speakers chief judge judges performer performers performing speaking",
 }
 TOPICS = {k: set(v.split()) for k, v in TOPICS.items()}
+MAY_I = re.compile(r"\b(can|may|could) (i|we) (bring|carry|take)\b|\ballowed\b", re.I)
 YES_NO = re.compile(r"^\s*(is|are|will|do|does|can|any)\b", re.I)
 
 
@@ -160,6 +161,9 @@ def by_matching(f: Facts, question: str) -> Answer | None:
         food = [x for x in f.extras if words(x.name) & TOPICS["food"]]
         if food:
             return Answer("You can buy " + ", ".join(f"{x.name} for ₹{x.price:,}" for x in food) + " on the event page.", "the event page")
+    if MAY_I.search(question):  # "can I bring a pet?" is about being allowed, which only the organisers know
+        listed = [x for x in f.e.bring if {stem(w) for w in words(x)} & {stem(w) for w in said - {"bring", "carry", "pack"}}]
+        return Answer(f"Yes, it's on the list of things to bring: {', '.join(listed)}.", "the packing list") if listed else None
     if "bring" in about and f.e.bring:
         return Answer(f"Bring: {', '.join(f.e.bring)}.", "the packing list")
     if "refund" in about:
