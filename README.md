@@ -14,6 +14,7 @@ Built for Dev Duel, Elan & nVision 2027, IIT Hyderabad.
 
 | | |
 |---|---|
+| **Campus home** | Every club in one place: what they do, when they meet, who runs them, what's next, their news, and a way to ask them something. Everyone lands here when no event needs them |
 | **Clubs** | Committees and roles, member tasks, recruitment with interview slots, club equipment, contacts, handover to the next committee |
 | **Planning** | Describe an event in a sentence and get a draft plan, tasks that wait on other tasks, critical path, approvals, budget, risks |
 | **Crew and kit** | Shifts, matching people to jobs with reasons, auto-staffing, swaps, room and equipment bookings, joint events between clubs |

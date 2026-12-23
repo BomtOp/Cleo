@@ -19,19 +19,22 @@ export default function ClubPage() {
   const mine = c?.members?.find((m) => m.user_id === me.data?.id);
   const upcoming = c?.events.filter((e) => !['closed', 'cancelled'].includes(e.status)) ?? [];
   const past = c?.events.filter((e) => ['closed', 'cancelled'].includes(e.status)) ?? [];
-  const event = (e: Club['events'][number]) => { const [s, w] = status('event', e.status); return <Row key={e.id} title={<NameLink href={`/events/${e.id}`}>{e.name}</NameLink>} detail={date(e.starts_at)} end={<Tag is={s}>{w}</Tag>} />; };
+  const event = (e: Club['events'][number]) => { const [s, w] = status('event', e.status); return <Row key={e.id} title={<NameLink href={`/events/${e.id}`}>{e.name}</NameLink>} detail={date(e.starts_at)} end={c?.my_role || e.status === 'live' ? <Tag is={s}>{w}</Tag> : null} />; };
   return (
-    <ClubScreen club={c} title={c?.name ?? ''} needs={[read, me]} scene={c?.members?.length ? <Crowd people={c.members.map((m) => ({ id: m.user_id, name: m.name, note: cap(m.role) }))} /> : undefined}>
+    <ClubScreen club={c} title={c?.name ?? ''} needs={[read, me]} scene={c?.runs_it.length ? <Crowd people={(c.members ?? c.runs_it).map((m) => ({ id: m.user_id, name: m.name, note: cap(m.role) }))} /> : undefined}>
       {c && <>
         <Stack>
-          <Panel><Big>{c.tagline || 'No tagline yet.'}</Big>
+          <Panel><Big>{c.tagline || 'No tagline yet.'}</Big>{!!c.about && <P>{c.about}</P>}
+            <Rows>{!!c.meets && <Row title="Meets" detail={c.meets} />}<Row title={plural(c.member_count, 'member')} detail={c.runs_it.length ? `Run by ${c.runs_it.map((r) => r.name).join(' and ')}` : 'Nobody runs it right now'} /></Rows>
             {!c.my_role && c.drives.map((d) => <Apply key={d.id} club={c.id} drive={d} />)}
             {!c.my_role && !c.drives.length && <None>They aren't taking new people right now.</None>}
-            {lead && <Acts><Btn go href={`/events/new?club=${c.id}`}>Plan an event</Btn></Acts>}</Panel>
+            {lead && <Acts><Btn go href={`/events/new?club=${c.id}`}>Plan an event</Btn></Acts>}
+            {!c.my_role && <More label="Ask them something"><Ask club={c.id} /></More>}
+            {lead && <More label="Change what the campus sees"><ClubFace key={c.id} club={c} /></More>}</Panel>
           <Panel title="Events">{upcoming.length ? <Rows>{upcoming.map(event)}</Rows> : <None>Nothing coming up.</None>}{!!past.length && <More label={`${past.length} earlier`}><Rows>{past.map(event)}</Rows></More>}</Panel>
-          {c.announcements && <Panel title="News">
-            {c.announcements.length ? <Rows>{c.announcements.map((a) => <Row key={a.id} title={a.title} detail={<>{a.body}<Br />{a.author}, {away(a.created_at)}</>} />)}</Rows> : <None>No news yet.</None>}
-            {lead && <More label="Tell everyone something"><Announce id={id} /></More>}</Panel>}
+          <Panel title="News">
+            {c.announcements.length ? <Rows>{c.announcements.map((a) => <Row key={a.id} title={a.title} detail={<>{a.body}<Br />{a.author}, {away(a.created_at)}{c.my_role && !a.is_public && '. Members only'}</>} />)}</Rows> : <None>No news yet.</None>}
+            {lead && <More label="Tell everyone something"><Announce id={id} /></More>}</Panel>
         </Stack>
         {c.members && <Stack>
           <Panel title={plural(c.members.length, 'member')}>
@@ -63,11 +66,28 @@ function Apply({ club, drive }: { club: number; drive: Club['drives'][number] })
     {drive.questions.map((q, i) => <Field key={i} label={q} area value={answers[i]} set={(v) => setAnswers(answers.map((a, k) => (k === i ? v : a)))} required maxLength={1000} />)}
     <Oops>{error}</Oops><Acts><Submit go busy={busy}>Apply</Submit></Acts></Form>;
 }
-function Announce({ id }: { id: number }) {
-  const [f, setF] = useState({ title: '', body: '', needs_ack: false });
+function Ask({ club }: { club: number }) {
+  const [question, setQuestion] = useState('');
   const { act, error, busy } = useAct();
-  return <Form submit={() => { act((key) => api.post(`/clubs/${id}/announcements`, f, key), 'Everyone in the club has been told').then((r) => r && setF({ title: '', body: '', needs_ack: false })); }}>
+  return <Form submit={() => { act(() => api.post(`/clubs/${club}/ask`, { question }), 'Sent to the people who run it').then((r) => r && setQuestion('')); }}>
+    <Field label="Your question" area value={question} set={setQuestion} required minLength={3} maxLength={500} />
+    <Small>They'll see your name and email, so they can reply.</Small><Oops>{error}</Oops><Acts><Submit busy={busy}>Ask</Submit></Acts></Form>;
+}
+function ClubFace({ club }: { club: Club }) {
+  const [f, setF] = useState({ tagline: club.tagline, about: club.about, meets: club.meets });
+  const { act, error, busy } = useAct();
+  return <Form submit={() => { act(() => api.patch(`/clubs/${club.id}`, f), 'Saved'); }}>
+    <Field label="In one line" value={f.tagline} set={(tagline) => setF({ ...f, tagline })} maxLength={140} />
+    <Field label="What you do" area value={f.about} set={(about) => setF({ ...f, about })} maxLength={1000} />
+    <Field label="When and where you meet" value={f.meets} set={(meets) => setF({ ...f, meets })} maxLength={140} />
+    <Oops>{error}</Oops><Acts><Submit busy={busy}>Save</Submit></Acts></Form>;
+}
+function Announce({ id }: { id: number }) {
+  const [f, setF] = useState({ title: '', body: '', needs_ack: false, is_public: false });
+  const { act, error, busy } = useAct();
+  return <Form submit={() => { act((key) => api.post(`/clubs/${id}/announcements`, f, key), 'Everyone in the club has been told').then((r) => r && setF({ title: '', body: '', needs_ack: false, is_public: false })); }}>
     <Field label="Headline" value={f.title} set={(title) => setF({ ...f, title })} required minLength={2} maxLength={120} /><Field label="Details" area value={f.body} set={(body) => setF({ ...f, body })} maxLength={2000} />
+    <Switch on={f.is_public} set={(is_public) => setF({ ...f, is_public })} note="It shows on the campus home">Tell the whole campus</Switch>
     <Switch on={f.needs_ack} set={(needs_ack) => setF({ ...f, needs_ack })}>Ask them to say they've read it</Switch>
     <Oops>{error}</Oops><Acts><Submit busy={busy}>Tell the club</Submit></Acts></Form>;
 }
