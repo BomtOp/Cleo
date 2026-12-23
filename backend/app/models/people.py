@@ -32,7 +32,7 @@ class User(Base):
     shared_pool: Mapped[bool] = mapped_column(default=False)
     max_hours: Mapped[int] = mapped_column(default=8)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    skills: Mapped[list["UserSkill"]] = relationship(cascade="all, delete-orphan")
+    skills: Mapped[list["UserSkill"]] = relationship(foreign_keys="UserSkill.user_id", cascade="all, delete-orphan")
     availability: Mapped[list["Availability"]] = relationship(cascade="all, delete-orphan")
 
 

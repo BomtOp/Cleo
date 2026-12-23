@@ -1,0 +1,379 @@
+"""Made-up demo data. Every person, club and event here is fictional.
+
+Times are relative to the moment of seeding, so the fest is always "happening right now" when a judge opens it.
+"""
+import secrets
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
+
+from .core.db import Base, SessionLocal, now
+from .core.security import hash_password
+from .models import *
+
+
+LOCK = 727001  # advisory lock: only one server seeds at a time
+PASSWORD = "cleo-demo-2027"
+
+DEMO_LOGINS = {
+    "ananya@demo.cleo": "Tech Club president. Leads the fest and approves fixes.",
+    "kavya@demo.cleo": "Volunteer who knows sound. The best stand-in when things break.",
+    "rehan@demo.cleo": "Media Club president. Co-hosts the fest.",
+    "ishita@demo.cleo": "Robotics Club president. Lends equipment to other clubs.",
+    "zoya@demo.cleo": "First-year student looking for events and clubs.",
+    "prof.menon@demo.cleo": "Faculty coordinator. Approves events.",
+    "office@demo.cleo": "Campus office. Can override, on the record.",
+}
+
+TECH, MEDIA, ROBO = 1, 2, 3
+# name, club, club role, skills (* = verified), hours free from now, interests, shared pool
+PEOPLE = [
+    ("Ananya Rao", TECH, "president", "Hosting", "all", "stage", True),
+    ("Kavya Nair", TECH, "member", "Sound Stage", "all", "av", True),
+    ("Arjun Mehta", TECH, "lead", "Sound", "all", "av", True),
+    ("Rehan Qureshi", MEDIA, "president", "Camera", "all", "media", True),
+    ("Ishita Bose", ROBO, "president", "Electrical safety* Stage", "all", "arena", True),
+    ("Dev Patel", ROBO, "member", "Sound", "all", "arena", True),
+    ("Farhan Ali", TECH, "member", "Sound Hosting", "all", "", True),
+    ("Sneha Reddy", TECH, "member", "Stage Hosting", "all", "stage", True),
+    ("Tanvi Joshi", TECH, "member", "Hosting", "all", "hospitality", True),
+    ("Rahul Verma", TECH, "member", "", "all", "registration", False),
+    ("Priya Das", TECH, "member", "", "all", "registration", True),
+    ("Karan Singh", TECH, "member", "", "short", "logistics", False),
+    ("Meghna Pillai", MEDIA, "lead", "Camera", "all", "media", True),
+    ("Aditya Kulkarni", MEDIA, "member", "Camera", "all", "media", False),
+    ("Fatima Sheikh", MEDIA, "member", "Camera Hosting", "short", "media", True),
+    ("Joel Thomas", MEDIA, "member", "", "all", "", True),
+    ("Lakshmi Iyer", MEDIA, "member", "Sound", "late", "av", True),
+    ("Vikram Shetty", ROBO, "lead", "Electrical safety*", "all", "arena", True),
+    ("Neha Gupta", ROBO, "member", "Electrical safety", "all", "arena", True),
+    ("Sahil Khan", ROBO, "member", "", "all", "arena", False),
+    ("Ritika Sen", ROBO, "member", "Stage", "all", "", True),
+    ("Harsh Agarwal", ROBO, "member", "", "all", "logistics", True),
+    ("Divya Menon", TECH, "member", "", "all", "hospitality", True),
+    ("Yash Thakur", TECH, "member", "", "all", "logistics", True),
+    ("Pooja Chawla", MEDIA, "member", "", "late", "", True),
+    ("Zoya Fernandes", None, None, "", "all", "", False),
+    ("Nikhil Raj", None, None, "", "all", "", True),
+    ("Sara Mathew", None, None, "Stage", "all", "", True),
+]
+
+
+def email_for(name: str) -> str:
+    return f"{name.split()[0].lower()}@demo.cleo"
+
+
+class Builder:
+    def __init__(self, db: Session):
+        self.db, self.t0 = db, now().replace(second=0, microsecond=0)
+        self.users: dict[str, User] = {}
+        self.skills: dict[str, Skill] = {}
+
+    def at(self, minutes: float) -> datetime:
+        return self.t0 + timedelta(minutes=minutes)
+
+    def add(self, *rows):
+        self.db.add_all(rows)
+        self.db.flush()
+        return rows[0]
+
+    def log(self, event, kind, row, to, summary, minutes, actor=None, before=None, cause=None):
+        """Seeded history gets seeded times, so the replay reads like a real day."""
+        self.db.add(StateTransition(
+            event_id=event.id, entity_type=kind, entity_id=row.id, from_state=before, to_state=to, summary=summary,
+            at=self.at(minutes), actor_id=self.users[actor].id if actor else None, correlation_id=cause))
+        self.db.flush()
+
+    def people(self):
+        db_hash = hash_password(PASSWORD)  # one hash for all: these accounts are public anyway
+        self.add(Institution(name="Demo Institute of Technology"))
+        for name, check in (("Sound", False), ("Camera", False), ("Stage", False), ("Hosting", False),
+                            ("Electrical safety", True)):
+            self.skills[name] = self.add(Skill(name=name, needs_verification=check))
+        clubs = [("Tech Club", "We build things and show them off", "cyan"),
+                 ("Media Club", "If it happened, we filmed it", "pink"),
+                 ("Robotics Club", "Things that move and sometimes explode", "orange")]
+        for name, tagline, colour in clubs:
+            self.add(Club(institution_id=1, name=name, tagline=tagline, colour=colour))
+        for name, club, role, skills, free, interests, pool in PEOPLE:
+            u = self.add(User(institution_id=1, name=name, email=email_for(name), password_hash=db_hash,
+                              interests=interests.split(), shared_pool=pool))
+            self.users[name.split()[0]] = u
+            for s in self.skills:
+                if s in skills:
+                    self.add(UserSkill(user_id=u.id, skill_id=self.skills[s].id,
+                                       verified_by=1 if f"{s}*" in skills else None))
+            start, end = {"all": (-720, 12000), "short": (-300, 120), "late": (180, 12000)}[free]
+            self.add(Availability(user_id=u.id, starts_at=self.at(start), ends_at=self.at(end)))
+            if club:
+                self.add(ClubMembership(club_id=club, user_id=u.id, role=role))
+        for key, name, mail, role in (("Menon", "Prof. S. Menon", "prof.menon@demo.cleo", "faculty"),
+                                      ("Office", "Campus Office", "office@demo.cleo", "admin")):
+            self.users[key] = self.add(User(institution_id=1, name=name, email=mail, campus_role=role,
+                                            password_hash=db_hash))
+        year = self.t0.year
+        for club, roles in ((TECH, [("President", "Ananya"), ("Events lead", "Arjun")]),
+                            (MEDIA, [("President", "Rehan"), ("Editor", "Meghna")]),
+                            (ROBO, [("President", "Ishita"), ("Safety lead", "Vikram")])):
+            c = self.add(Committee(club_id=club, label=f"{year}-{(year + 1) % 100}",
+                                   starts_on=self.at(-60 * 24 * 150).date()))
+            for title, who in roles:
+                self.add(CommitteeRole(committee_id=c.id, title=title, user_id=self.users[who].id,
+                                       responsibilities={"President": "Final say on events, budget and people",
+                                                         "Safety lead": "Signs off every arena and battery"}.get(title, "")))
+
+    def things(self):
+        R = lambda **k: self.add(Resource(institution_id=1, **k))  # noqa: E731
+        self.r = {
+            "main": R(kind="venue", category="hall", name="Main Auditorium", capacity=400, location="Central block"),
+            "open": R(kind="venue", category="hall", name="Open-air Theatre", capacity=500, location="Lake side"),
+            "seminar": R(kind="venue", category="hall", name="Seminar Hall", capacity=150, location="Academic block"),
+            "workshop": R(kind="venue", category="workshop", name="Workshop Hall", capacity=120, location="Engineering block"),
+            "pa": R(kind="equipment", category="sound_system", name="Main sound system", location="Central block"),
+            "pa2": R(kind="equipment", category="sound_system", name="Robotics sound system", owner_club_id=ROBO, location="Robotics lab"),
+            "pa3": R(kind="equipment", category="sound_system", name="Portable sound system", location="Student office"),
+            "cam": R(kind="equipment", category="camera_kit", name="Camera kit 1", owner_club_id=MEDIA, location="Media room"),
+            "cam2": R(kind="equipment", category="camera_kit", name="Camera kit 2", owner_club_id=MEDIA, location="Media room"),
+            "proj": R(kind="equipment", category="projector", name="Projector", owner_club_id=TECH, location="Tech room"),
+        }
+        self.add(Custody(resource_id=self.r["proj"].id, holder_id=self.users["Karan"].id, due_at=self.at(-60 * 20)))
+
+    def event(self, club, name, slug, status, start, end, lead, **kw):
+        e = self.add(Event(institution_id=1, club_id=club, name=name, slug=slug, status=status,
+                           starts_at=self.at(start), ends_at=self.at(end), created_by=self.users[lead].id, **kw))
+        self.add(EventClub(event_id=e.id, club_id=club, can_edit=True),
+                 EventMember(event_id=e.id, user_id=self.users[lead].id, role="lead"))
+        self.log(e, "event", e, "draft", f"{self.users[lead].name} started planning {name}", min(start, 0) - 9000, lead)
+        return e
+
+    def task(self, e, teams, title, team, start, length, status="ready", crit="normal", skill=None, people=1, crew_=(),
+             kind="task", micro=False, desc="", late=0):
+        if team not in teams:
+            teams[team] = self.add(EventTeam(event_id=e.id, name=team))
+        done = status == "completed"
+        t = self.add(Task(event_id=e.id, team_id=teams[team].id, title=title, starts_at=self.at(start),
+                          ends_at=self.at(start + length), status=status, criticality=crit, people_needed=people,
+                          skill_id=self.skills[skill].id if skill else None, kind=kind, is_micro=micro, description=desc,
+                          completed_at=self.at(start + length + late) if done else None))
+        planned = min(start, 0) - 4000
+        lead = next(k for k, u in self.users.items() if u.id == e.created_by)
+        self.log(e, "task", t, "ready", f"Added “{title}”", planned, lead)
+        for who in crew_:
+            u = self.users[who]
+            a_status = {"completed": "completed", "in_progress": "active"}.get(status, "accepted")
+            a = self.add(Assignment(task_id=t.id, user_id=u.id, starts_at=t.starts_at, ends_at=t.ends_at,
+                                    status=a_status, action_token=secrets.token_urlsafe(18),
+                                    checked_in_at=t.starts_at if a_status != "accepted" else None))
+            self.log(e, "assignment", a, "accepted", f"{u.name} said yes to “{title}”", planned + 600, who, "offered")
+        if status not in ("ready",):
+            when = {"completed": start + length + late, "in_progress": start}.get(status, planned + 700)
+            text_ = {"completed": "is done", "in_progress": "started", "accepted": "has everyone it needs",
+                     "assigned": "is waiting for people to answer"}[status]
+            self.log(e, "task", t, status, f"“{title}” {text_}", when, crew_[0] if crew_ and done else None, "ready")
+        return t
+
+    def link(self, after, *before, soft=()):
+        for b in before:
+            self.add(TaskDependency(task_id=after.id, depends_on_id=b.id))
+        for b in soft:
+            self.add(TaskDependency(task_id=after.id, depends_on_id=b.id, kind="soft"))
+
+    def fest(self):
+        e = self.event(TECH, "Campus Technology Fest 2027", "campus-technology-fest-2027", "live", -90, 390, "Ananya",
+                       capacity=350, summary="One day of talks, robots and things students built. Everyone's welcome.")
+        self.db.add_all([EventClub(event_id=e.id, club_id=MEDIA, can_edit=True), EventClub(event_id=e.id, club_id=ROBO),
+                         EventMember(event_id=e.id, user_id=self.users["Arjun"].id)])
+        for step, (role, who) in enumerate((("faculty", "Menon"), ("admin", "Office")), 1):
+            self.add(Approval(event_id=e.id, step=step, approver_role=role, status="approved",
+                              decided_by=self.users[who].id, decided_at=self.at(-6000 + step), reason="Safety plan looks good"))
+        for n, (to, was, said) in enumerate((("proposed", "draft", "was sent for approval"),
+                                             ("approved", "proposed", "is approved"), ("live", "approved", "is live"))):
+            self.log(e, "event", e, to, f"{e.name} {said}", (-7000, -5900, -90)[n], "Menon" if to == "approved" else "Ananya", was)
+        T, k = {}, lambda *a, **kw: self.task(e, T, *a, **kw)
+        order = k("Confirm the lunch order", "Hospitality", -700, 30, "completed", "high", crew_=["Tanvi"])
+        opened = k("Open and check the venue", "Logistics", -300, 60, "completed", "high", people=2, crew_=["Karan", "Yash"])
+        desk = k("Set up the registration desk", "Registration", -150, 45, "completed", "high", crew_=["Rahul"])
+        gate = k("Run the registration desk", "Registration", -90, 270, "in_progress", "high", people=2, crew_=["Rahul", "Priya"])
+        sound = k("Set up main stage sound", "AV", -180, 60, "completed", "high", "Sound", 2, ["Arjun", "Kavya"])
+        test = k("Test main stage sound", "AV", 20, 30, "accepted", "critical", "Sound", 1, ["Arjun"],
+                 desc="Check both mics, the laptop feed and the back speakers.")
+        meet = k("Meet the keynote speaker", "Hospitality", 15, 35, "accepted", "high", "Hosting", 1, ["Tanvi"],
+                 desc="Pick up from the main gate, water and green room ready.")
+        rehearse = k("Speaker rehearsal", "Stage", 55, 25, "accepted", "high", "Stage", 1, ["Sneha"])
+        cams = k("Set up cameras", "Media", 10, 50, "accepted", "normal", "Camera", 1, ["Meghna"])
+        ready = k("Main stage ready", "Stage", 82, 8, "ready", "critical", people=0, kind="milestone")
+        film = k("Film the keynote", "Media", 90, 65, "accepted", "normal", "Camera", 1, ["Aditya"])
+        safety = k("Arena safety check", "Arena", 60, 40, "accepted", "critical", "Electrical safety", 1, ["Vikram"],
+                   desc="Batteries, barriers and the emergency stop.")
+        arena = k("Run the robot arena", "Arena", 110, 120, "accepted", "high", people=2, crew_=["Sahil", "Harsh"])
+        badges = k("Refill badges and lanyards", "Registration", 10, 60, "accepted", "low", crew_=["Farhan"])
+        k("Put up direction signs", "Logistics", 30, 30, "ready", "low", micro=True,
+          desc="Six signs from the gate to the auditorium. Tape is at the desk.")
+        k("Show visitors around", "Hospitality", 60, 60, "ready", "low", people=2, micro=True)
+        lunch = k("Serve lunch", "Hospitality", 100, 90, "assigned", "normal", people=3, crew_=["Divya", "Joel"])
+        pack = k("Pack up and hand back the hall", "Logistics", 390, 60, "assigned", "normal", people=4, crew_=["Yash"])
+        for after, before, soft in ((desk, [opened], []), (gate, [desk], []), (sound, [opened], []), (test, [sound], []),
+                                    (rehearse, [test], [meet]), (ready, [rehearse, cams], []), (film, [ready], []),
+                                    (arena, [safety], []), (lunch, [order], []), (pack, [film, arena], []), (badges, [desk], [])):
+            self.link(after, *before, soft=soft)
+
+        B = lambda r, s, x, t=None: self.add(Booking(resource_id=self.r[r].id, event_id=e.id, starts_at=self.at(s),  # noqa: E731
+                                                     ends_at=self.at(x), task_id=t.id if t else None,
+                                                     requested_by=self.users["Ananya"].id))
+        for args in (("main", -300, 300, rehearse), ("workshop", 50, 240, arena), ("pa", -200, 300, test), ("cam", 0, 160, cams)):
+            self.log(e, "booking", B(*args), "confirmed", f"Booked {self.r[args[0]].name}", -5000, "Ananya")
+        run = lambda title, venue, s, x, speaker="", status="scheduled", t=None: self.add(RunItem(  # noqa: E731
+            event_id=e.id, title=title, resource_id=self.r[venue].id, starts_at=self.at(s), ends_at=self.at(x), speaker=speaker,
+            status=status, task_id=t.id if t else None))
+        run("Welcome", "main", -80, -60, "Ananya Rao", "done")
+        run("Lightning talks", "main", -50, 12, "", "live")
+        run("Keynote: Software for a billion people", "main", 95, 145, "Dr. Meera Krishnan", t=ready)
+        run("Panel: Students who ship", "main", 160, 205, "Four student founders")
+        run("Robot arena qualifiers", "workshop", 110, 230, "", t=safety)
+        run("Prize giving", "main", 240, 265)
+        for name, kind, x, y, w, h, r, cap, count in (
+            ("Main Auditorium", "stage", 36, 8, 38, 30, "main", 400, 180), ("Workshop Hall", "stage", 4, 48, 30, 26, "workshop", 120, 25),
+            ("Main gate", "gate", 44, 82, 18, 12, None, 80, 34), ("Registration", "desk", 44, 60, 18, 12, None, None, None),
+            ("Lunch lawn", "food", 74, 52, 22, 22, None, 200, 12), ("Help desk", "help", 6, 14, 16, 12, None, None, None)):
+            self.add(Zone(event_id=e.id, name=name, kind=kind, x=x, y=y, w=w, h=h, resource_id=self.r[r].id if r else None,
+                          crowd_capacity=cap, crowd_count=count, crowd_reported_at=self.at(-12) if count else None,
+                          crowd_reported_by=self.users["Priya"].id if count else None))
+        for title, l, i, plan in (("Rain floods the lunch lawn", 2, 4, "Move lunch to the mess foyer. Keys are with the campus office."),
+                                  ("Keynote speaker is late", 3, 4, "Run the panel first."),
+                                  ("Arena battery fire", 1, 5, "Sand buckets at both corners. Vikram stops the match.")):
+            self.add(Risk(event_id=e.id, title=title, likelihood=l, impact=i, fallback=plan))
+        sponsor = self.add(Contact(club_id=TECH, kind="sponsor", name="Nimbus Labs (fictional)", reach="partners@nimbus.example",
+                                   notes="Paid on time last year. Wants the logo on the stage screen."))
+        caterer = self.add(Contact(club_id=TECH, kind="vendor", name="Green Leaf Catering (fictional)", reach="orders@greenleaf.example",
+                                   notes="Needs the final count two days before.", shared=True))
+        self.add(Contact(club_id=MEDIA, kind="vendor", name="FlashFrame Rentals (fictional)", reach="desk@flashframe.example",
+                         notes="Ask for the student rate.", shared=True))
+        for kind, label, plan, real, c in (("income", "Nimbus Labs sponsorship", 60000, 60000, sponsor), ("income", "Student council grant", 40000, 40000, None),
+                                           ("expense", "Lunch", 45000, 43500, caterer), ("expense", "Stage and lights", 30000, 32000, None),
+                                           ("expense", "Prizes", 15000, 0, None)):
+            self.add(BudgetLine(event_id=e.id, kind=kind, label=label, planned=plan, actual=real, contact_id=c.id if c else None))
+        self.add(SponsorDeliverable(event_id=e.id, contact_id=sponsor.id, title="Logo on the stage screen", due_at=self.at(80)),
+                 SponsorDeliverable(event_id=e.id, contact_id=sponsor.id, title="Post with event photos", due_at=self.at(60 * 48)))
+        for name in ("Nikhil", "Sara", "Ritika", "Neha", "Pooja", "Fatima", "Lakshmi", "Dev"):
+            self.add(Registration(event_id=e.id, user_id=self.users[name].id, ticket_code=secrets.token_urlsafe(9),
+                                  checked_in_at=self.at(-70) if name in ("Nikhil", "Sara", "Ritika") else None))
+
+    def past(self):
+        """Two finished events give the club something to remember."""
+        for n, (name, slug, days, lates, lesson) in enumerate((
+                ("Code Sprint 2025", "code-sprint-2025", -330, (0, 25, 40, 0, 0), "Order extension cords a week early."),
+                ("Code Sprint 2026", "code-sprint-2026", -120, (5, 35, 20, 0, 10),
+                 "Test the projector the evening before. The hall's HDMI port is loose, so carry an adapter."))):
+            s = days * 1440
+            e = self.event(TECH, name, slug, "closed", s, s + 300, "Ananya", capacity=80, summary="Five hours, one problem, many snacks.",
+                           lessons=lesson, registration_open=False)
+            T, k = {}, lambda *a, **kw: self.task(e, T, *a, **kw)
+            a = k("Open and check the venue", "Logistics", s - 180, 30, "completed", crew_=["Yash"], late=lates[0])
+            b = k("Set up projector and sound", "AV", s - 120, 45, "completed", "high", "Sound", crew_=["Kavya"], late=lates[1])
+            c = k("Test projector and sound", "AV", s - 60, 20, "completed", "critical", "Sound", crew_=["Arjun"], late=lates[2])
+            d = k("Run the registration desk", "Registration", s - 45, 90, "completed", "high", crew_=["Priya"], late=lates[3])
+            f = k("Serve snacks", "Hospitality", s + 120, 40, "completed", crew_=["Divya"], late=lates[4])
+            k("Pack up", "Logistics", s + 300, 45, "completed", crew_=["Yash", "Karan"], people=2)
+            self.link(b, a), self.link(c, b), self.link(d, a), self.link(f, a)
+            if n:
+                i = self.add(Incident(event_id=e.id, kind="equipment_down", title="Projector stopped working", severity="high",
+                                      status="resolved", reporter_id=self.users["Kavya"].id, owner_id=self.users["Ananya"].id, task_id=c.id,
+                                      description="No signal from the hall's HDMI port.", created_at=self.at(s - 55), resolved_at=self.at(s - 30)))
+                self.add(RecoveryPlan(incident_id=i.id, rank=1, title="Use the Media Club projector instead", status="completed",
+                                      reasons=["Free for the whole time"], tradeoffs=["Its club has to say yes first"], snapshot={"graph": 1},
+                                      decided_by=self.users["Ananya"].id, decided_at=self.at(s - 45)))
+                for m, to, was, said in ((-55, "reported", None, "Problem reported: Projector stopped working"),
+                                         (-45, "recovering", "reported", "Fixing it: Use the Media Club projector instead"),
+                                         (-30, "resolved", "recovering", "Fixed: Projector stopped working")):
+                    self.log(e, "incident", i, to, said, s + m, "Ananya", was, f"incident:{i.id}")
+            self.log(e, "event", e, "closed", f"{name} is closed", s + 400, "Ananya", "wrap_up")
+            self.last = e
+
+    def others(self):
+        day = 1440
+        r = self.event(ROBO, "Robot Night", "robot-night", "approved", 6 * day, 6 * day + 240, "Ishita", capacity=3,
+                       summary="Bring a robot or borrow one of ours. Only a few seats at the bench.")
+        T = {}
+        a = self.task(r, T, "Charge and check batteries", "Arena", 6 * day - 120, 60, "ready", "critical", "Electrical safety")
+        self.link(self.task(r, T, "Referee the matches", "Arena", 6 * day, 200, "ready", "high", people=2), a)
+        self.add(Booking(resource_id=self.r["workshop"].id, event_id=r.id, starts_at=self.at(6 * day - 120), ends_at=self.at(6 * day + 300),
+                         requested_by=self.users["Ishita"].id))
+        for name in ("Nikhil", "Sara", "Kavya"):  # full on purpose, so the next person joins the waitlist
+            self.add(Registration(event_id=r.id, user_id=self.users[name].id, ticket_code=secrets.token_urlsafe(9)))
+        m = self.event(MEDIA, "Campus Photo Walk", "campus-photo-walk", "proposed", 9 * day, 9 * day + 180, "Rehan", capacity=40,
+                       summary="Two hours, one lens, golden light. Ends with a small exhibition.")
+        T = {}
+        self.link(self.task(m, T, "Lead the walk", "Media", 9 * day, 120, "ready", "high", "Camera", 2),
+                  self.task(m, T, "Plan the route", "Media", 8 * day, 60, "ready", "high"))
+        planning_approvals = Approval(event_id=m.id, step=1, approver_role="faculty")
+        self.add(planning_approvals)
+        self.log(m, "event", m, "proposed", f"{m.name} was sent for approval", -300, "Rehan", "draft")
+
+    def club_life(self):
+        for club, title, status, who, due in ((TECH, "Renew the domain for the club site", "todo", "Arjun", 3000), (TECH, "Collect reimbursements", "doing", "Tanvi", 5000),
+                                              (TECH, "Order new lanyards", "done", "Rahul", -2000), (MEDIA, "Edit the freshers video", "doing", "Meghna", 2000),
+                                              (ROBO, "Replace the arena barrier", "todo", "Sahil", 7000)):
+            self.add(ClubTask(club_id=club, title=title, status=status, assignee_id=self.users[who].id, due_at=self.at(due)))
+        self.add(Announcement(club_id=TECH, author_id=self.users["Ananya"].id, title="Fest day!", created_at=self.at(-400),
+                              body="Check your shift in Cleo before you come. If you can't make it, say so there and we'll find someone."))
+        d = self.add(RecruitmentDrive(club_id=TECH, title="Join the AV crew", closes_at=self.at(60 * 24 * 7),
+                                      description="No experience needed. We'll teach you to run a sound desk.",
+                                      questions=["Why AV?", "Which evenings are you free?"]))
+        self.add(Application(drive_id=d.id, user_id=self.users["Nikhil"].id,
+                             answers=["I like knowing what all the knobs do.", "Tuesday and Thursday"]))
+        self.add(Notification(user_id=self.users["Kavya"].id, title="Welcome to fest day", body="You're on standby for sound.",
+                              link="/me", event_id=1, email_status="skipped"))
+
+
+def build(db: Session) -> None:
+    b = Builder(db)
+    b.people()
+    b.things()
+    b.fest()
+    b.past()
+    b.others()
+    b.club_life()
+    # The runbook is made by the same code an organiser would use.
+    from .api.memory import make_runbook
+
+    make_runbook(b.last.id, b.users["Ananya"], db)
+
+
+def seed_if_empty() -> None:
+    with SessionLocal() as db:
+        db.execute(text("select pg_advisory_xact_lock(:k)"), {"k": LOCK})
+        if db.scalar(select(func.count()).select_from(User)) == 0:
+            build(db)
+        db.commit()
+
+
+def reset() -> None:
+    """Fresh demo data. People who are signed in as a demo person stay signed in."""
+    with SessionLocal() as db:
+        db.execute(text("select pg_advisory_xact_lock(:k)"), {"k": LOCK})
+        signed_in = db.execute(select(LoginSession.token_hash, LoginSession.expires_at, User.email).join(
+            User, User.id == LoginSession.user_id)).all()
+        last = db.scalar(select(func.max(StateTransition.id))) or 0
+        tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+        db.execute(text(f"truncate {tables} restart identity cascade"))
+        # History ids keep climbing, so open pages notice the reset.
+        db.execute(text("select setval(pg_get_serial_sequence('state_transitions', 'id'), :n)"), {"n": last + 1})
+        build(db)
+        ids = dict(db.execute(select(User.email, User.id)).all())
+        db.add_all([LoginSession(token_hash=h, expires_at=x, user_id=ids[mail]) for h, x, mail in signed_in if mail in ids])
+        db.commit()
+
+
+def refresh_if_stale() -> None:
+    """The fest is set "now", so it goes out of date. Start over after 4 hours, unless someone is using it."""
+    with SessionLocal() as db:
+        made = db.scalar(select(Event.created_at).where(Event.slug == "campus-technology-fest-2027"))
+        used = db.scalar(select(func.max(StateTransition.at)).where(StateTransition.actor_id.is_not(None)))
+    if made and made < now() - timedelta(hours=4) and used < now() - timedelta(minutes=30):
+        reset()
+
+
+if __name__ == "__main__":
+    reset()
+    print("Demo data is ready.")
