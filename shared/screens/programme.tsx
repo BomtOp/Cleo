@@ -1,9 +1,10 @@
 'use client';
-import { cap, type Kit, minutes, plural, type RunItem, status, time, timeFull } from '@cleo/shared';
+import { cap, type Kit, minutes, plural, type RunItem, time, timeFull } from '@cleo/shared';
 import { useState } from 'react';
+import { Timetable } from '../parts/timetable';
 import { Bunting } from '@/components/bunting';
 import { Screen } from '@/components/screen';
-import { Acts, Big, Btn, Field, Form, fromLocal, Good, More, NameBtn, None, Oops, P, Pair, Panel, Pick, Picks, Row, Rows, Small, Submit, Tag, Time, toLocal, Why } from '@/components/ui';
+import { Acts, Big, Btn, Field, Form, fromLocal, Good, More, NameBtn, None, Oops, P, Pair, Panel, Pick, Picks, Small, Submit, Tag, toLocal, Why } from '@/components/ui';
 import { api, useAct, useApi, useEvent, useLive } from '@/lib/data';
 import { useId } from '@/lib/route';
 
@@ -14,6 +15,7 @@ export default function Programme() {
   const event = useEvent(id);
   const items = useApi<RunItem[]>(`/events/${id}/schedule`);
   useLive(id);
+  const { act, error } = useAct();
   const [chosen, setChosen] = useState<number | null>(null);
   const manage = ['lead', 'organiser'].includes(event.data?.my_role ?? '');
   const list = items.data?.filter((i) => i.status !== 'cancelled') ?? [];
@@ -24,12 +26,15 @@ export default function Programme() {
     <Screen wide title={now ? now.title : next ? `Next: ${next.title}` : list.length ? "That's a wrap" : 'The programme'} event={event.data} needs={[event, items]}
       scene={list.length ? <Bunting poles={list.slice(-6).map((i) => ({ name: i.title.split(/[:,]/)[0], is: i.status === 'done' || i.status === 'live' ? 'ok' : i.readiness?.urgent ? 'bad' : i.readiness?.ready ? 'ok' : 'time' }))} /> : undefined}>
       <Panel title="Running order">
-        {list.length ? <Rows>{list.map((i) => {
-          const late = i.status === 'scheduled' && +new Date(i.starts_at) < Date.now();
-          return <Row key={i.id} lead={<Time>{time(i.starts_at)}</Time>} title={manage ? <NameBtn onClick={() => setChosen(i.id)}>{i.title}</NameBtn> : i.title} later={i.status === 'done'}
-            detail={[i.speaker, i.venue, i.status === 'scheduled' && i.readiness?.waiting_for && `Waiting for “${i.readiness.waiting_for}”`].filter(Boolean).join('. ')}
-            end={i.status === 'scheduled' ? <Tag is={late || i.readiness?.urgent ? 'bad' : i.readiness?.ready ? 'ok' : 'time'}>{late ? 'Should have started' : i.readiness?.urgent ? 'Not ready' : i.readiness?.ready ? 'Ready' : 'Getting ready'}</Tag> : <Tag is={status('other', i.status)[0]}>{i.status === 'live' ? 'On now' : 'Done'}</Tag>} />;
-        })}</Rows> : <None>Nothing on the programme yet.{manage && ' Add the first session below.'}</None>}
+        {list.length ? <Timetable list={list} name={manage ? (i) => <NameBtn onClick={() => setChosen(i.id)}>{i.title}</NameBtn> : undefined}
+          flip={manage ? (i) => act(() => api.post(`/events/${id}/schedule/${i.id}/status`, { status: i.status === 'done' ? 'live' : 'done' }), i.status === 'done' ? `${i.title} is back on` : `${i.title} is done`) : undefined}
+          detail={(i) => [i.speaker, i.venue, i.status === 'scheduled' && i.readiness?.waiting_for && `Waiting for “${i.readiness.waiting_for}”`].filter(Boolean).join('. ')}
+          end={(i) => {
+            if (i.status !== 'scheduled') return i.status === 'live' ? <Tag is="ok">On now</Tag> : null;
+            const late = +new Date(i.starts_at) < Date.now();
+            return <Tag is={late || i.readiness?.urgent ? 'bad' : i.readiness?.ready ? 'ok' : 'time'}>{late ? 'Should have started' : i.readiness?.urgent ? 'Not ready' : i.readiness?.ready ? 'Ready' : 'Getting ready'}</Tag>;
+          }} /> : <None>Nothing on the programme yet.{manage && ' Add the first session below.'}</None>}
+        <Oops>{error}</Oops>
         {manage && <More label="Add something"><AddItem id={id} after={list.at(-1)?.ends_at ?? event.data!.starts_at} /></More>}
       </Panel>
       {manage && focus && <Control key={focus.id + focus.status + focus.starts_at} id={id} item={focus} />}
@@ -59,7 +64,7 @@ function Control({ id, item }: { id: number; item: RunItem }) {
       </>}
       {item.status === 'live' && <><P>{minutes(new Date(), item.ends_at) >= 0 ? `${minutes(new Date(), item.ends_at)} min left.` : `${-minutes(new Date(), item.ends_at)} min over.`}</P><Oops>{error}</Oops>
         <Acts><Btn go busy={busy} onClick={() => act(() => api.post(`${base}/status`, { status: 'done' }), `${item.title} is done`)}>Done, next</Btn></Acts></>}
-      {item.status === 'done' && <Good>This one is finished.</Good>}
+      {item.status === 'done' && <Good>This one is finished. Untick it if that's wrong.</Good>}
     </Panel>
   );
 }
