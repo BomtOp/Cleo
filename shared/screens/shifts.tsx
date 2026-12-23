@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { PeopleSearch } from '../parts/people-search';
 import { Swipe } from '@/components/swipe';
 import { Screen, Stander, Set } from '@/components/screen';
-import { Acts, Big, Btn, Field, Flex, More, Oops, P, Panel, Row, Rows, Small, Stack, Tag, TextLink, Why } from '@/components/ui';
+import { Acts, Big, Btn, Field, Flex, More, NameLink, Oops, P, Panel, Row, Rows, Small, Stack, Tag, TextLink, Why } from '@/components/ui';
 import { api, toast, useAct, useApi, useMe } from '@/lib/data';
 
 type Swap = { id: number; from: string; reason: string; task: string; starts_at: string; ends_at: string };
@@ -55,7 +55,7 @@ function Mine({ s, go }: { s: Shift; go: boolean }) {
   const [mark, word] = status('task', s.task.status);
   const job = (to: string, said: string, reason = '') => act(() => api.post(`/events/${s.event.id}/tasks/${s.task.id}/status`, { to, reason }), said);
   return <Panel title={<Flex>{s.task.title} <Tag is={mark}>{word}</Tag></Flex>}>
-    <Big>{when(s.starts_at)} to {timeFull(s.ends_at)}.</Big><P>{s.event.name}{s.task.team && `, ${s.task.team} team`}. {s.task.description}</P>
+    <Big>{when(s.starts_at)} to {timeFull(s.ends_at)}.</Big><P><NameLink href={`/events/${s.event.id}`}>{s.event.name}</NameLink>{s.task.team && `, ${s.task.team} team`}. {s.task.description}</P>
     {here && <Small>You checked in {away(s.checked_in_at!)}.</Small>}<Oops>{error}</Oops>
     {!here ? <Acts><Btn go={go} busy={busy} onClick={() => act(() => api.post(`/shifts/${s.id}/check-in`), "They can see you're here")}>I'm here</Btn></Acts>
       : <Acts>{s.task.status === 'in_progress' ? <Btn go={go} busy={busy} onClick={() => job('completed', 'Done. Nice work')}>It's done</Btn> : ['accepted', 'blocked', 'reopened'].includes(s.task.status) && <Btn go={go} busy={busy} onClick={() => job('in_progress', 'Under way')}>Start the job</Btn>}</Acts>}

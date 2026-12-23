@@ -279,6 +279,7 @@ a.link,.link{display:inline-flex;align-items:center}
 .bar .icon{width:48px;display:grid;place-items:center;position:relative;min-height:48px}.bar .icon b{position:absolute;right:4px;top:4px;min-width:20px;height:20px;border-radius:99px;background:var(--trouble);border:2px solid var(--ink);font-size:12px;line-height:16px;text-align:center;padding:0 3px}
 .bar .right{margin-left:auto;display:flex;align-items:center}.bar .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .bar>button,.bar>a{max-width:58vw;min-height:48px;font-weight:800;font-size:17px;display:flex;align-items:center}
+.bar .home-link{margin:0 -4px 0 -10px;flex:none}.home-link svg{width:28px;height:28px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 .head{position:relative}
 .toast{position:fixed;z-index:50;left:50%;bottom:112px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 40px);display:flex;gap:16px;align-items:center;padding:6px 18px;font-weight:700;border-radius:18px;animation:pp2 .25s cubic-bezier(.3,1.5,.5,1)}.toast span{padding:8px 0}@keyframes pp2{from{transform:translate(-50%,20px) scale(.8);opacity:0}}
 .banner{background:var(--sand);border:var(--outline-fine) solid var(--ink);border-radius:var(--round-tag);padding:10px 14px;font-weight:700;display:flex;gap:9px;align-items:center}
@@ -296,6 +297,7 @@ a.link,.link{display:inline-flex;align-items:center}
 mark{background:var(--sand);color:inherit;font-weight:700;padding:0 2px;border-radius:4px}
 @media(min-width:1000px){
  .scene{height:652px}.scene .dots{height:440px}main.home-main{margin-top:26px}
+ .bar:has(.home-link)>button{max-width:calc(50% - 345px)}
  .toast{bottom:32px}.span2{grid-column:1/-1}
  .bar>button,.bar>a{max-width:25vw}
 }

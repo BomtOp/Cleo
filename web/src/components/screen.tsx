@@ -3,7 +3,7 @@ import { type ApiError, CLEO, type Look, lookFor, type Mood, type Notifications 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
-import { api, useApi, useCurrentEvent, useMe, useToast } from '@/lib/data';
+import { api, useApi, useEventHere, useMe, useToast } from '@/lib/data';
 import { isCalm, setCalm } from '@/lib/spring';
 import { Btn, Figure, Mark, Panel, Switch, Walker } from './ui';
 
@@ -20,15 +20,15 @@ const Icon = ({ is }: { is: keyof typeof ICONS }) => <svg viewBox="0 0 28 28" ar
 
 export function Dock() {
   const path = usePathname();
-  const e = useCurrentEvent();
-  const base = e ? `/events/${e.id}` : '';
+  const e = useEventHere(path);
+  const base = `/events/${e}`;
   const items: [string, keyof typeof ICONS, string][] = e
     ? [['Quad', 'quad', base], ['Crew', 'crew', `${base}/crew`], ['Report', 'report', `${base}/report`], ['Kit', 'kit', `${base}/resources`], ['Notes', 'notes', `${base}/notes`]]
-    : [["What's on", 'quad', '/events'], ['Clubs', 'crew', '/clubs'], ['Tickets', 'ticket', '/me/tickets'], ['Shifts', 'kit', '/me'], ['Inbox', 'notes', '/inbox']];
+    : [['Home', 'quad', '/campus'], ["What's on", 'notes', '/events'], ['Clubs', 'crew', '/clubs'], ['Shifts', 'kit', '/me'], ['Tickets', 'ticket', '/me/tickets']];
   return (
     <nav className="dock" aria-label="Main">
       {items.map(([name, icon, href], i) => {
-        const on = path === href;
+        const on = path === href || (!e && ['/events', '/clubs'].includes(href) && path.startsWith(`${href}/`));
         return <Link key={name} href={href} className={`${i === 2 ? 'mid' : ''} ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined}><Icon is={icon} />{name}</Link>;
       })}
     </nav>
@@ -50,8 +50,9 @@ function Bar({ event, club }: { event?: { id: number; name: string; my_role?: st
   ] : [];
   return (
     <div className="bar">
+      {event && <Link className="icon home-link" href="/campus" aria-label="Campus home"><Icon is="quad" /></Link>}
       {event && event.my_role !== 'guest' ? <button onClick={() => setOpen(open === 'event' ? '' : 'event')} aria-expanded={open === 'event'}><span className="name">{event.name}</span>&nbsp;▾</button>
-        : club ? <Link href={`/clubs/${club.id}`}><span className="name">{club.name}</span></Link> : <Link href="/">Cleo</Link>}
+        : club ? <Link href={`/clubs/${club.id}`}><span className="name">{club.name}</span></Link> : <Link href="/campus">Cleo</Link>}
       <span className="right">
         {me && <>
           <Link className="icon" href="/inbox" aria-label={`Messages, ${news?.unread ?? 0} new`}>

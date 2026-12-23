@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, Scrol
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { signOut, useApi, useCurrentEvent, useMe, useToast, waiting } from '@/lib/data';
+import { signOut, useApi, useEventHere, useMe, useToast, waiting } from '@/lib/data';
 import { open } from '@/lib/route';
 import { isCalm, saveCalm } from '@/lib/spring';
 import { type Arms, Acts, Big, Btn, Card, Dots, fig, Figure, Mark, Panel, s, Switch, TextBtn, Walker } from './ui';
@@ -26,19 +26,19 @@ const Icon = ({ is, on, size = 26 }: { is: keyof typeof ICONS; on?: boolean; siz
 /** The five places people go most. Going back to one you came from closes what's on top of it, so Back never gets long. */
 export function Dock() {
   const path = usePathname();
-  const e = useCurrentEvent();
+  const e = useEventHere(path);
   const { bottom } = useSafeAreaInsets();
-  const base = e ? `/events/${e.id}` : '';
+  const base = `/events/${e}`;
   const items: [string, keyof typeof ICONS, string][] = e
     ? [['Quad', 'quad', base], ['Crew', 'crew', `${base}/crew`], ['Report', 'report', `${base}/report`], ['Kit', 'kit', `${base}/resources`], ['Notes', 'notes', `${base}/notes`]]
-    : [["What's on", 'quad', '/events'], ['Clubs', 'crew', '/clubs'], ['Tickets', 'ticket', '/me/tickets'], ['Shifts', 'kit', '/me'], ['Inbox', 'notes', '/inbox']];
+    : [['Home', 'quad', '/campus'], ["What's on", 'notes', '/events'], ['Clubs', 'crew', '/clubs'], ['Shifts', 'kit', '/me'], ['Tickets', 'ticket', '/me/tickets']];
   return (
     <View pointerEvents="box-none" style={[st.dockAt, { bottom: Math.max(16, bottom + 6) }]}>
       <View style={[s.under, { borderRadius: tokens.radius.dock, top: 5, left: 5, right: -5, bottom: -5 }]} />
       <View style={st.dock} accessibilityRole="tablist">
         {items.map(([name, icon, href], i) => {
-          const on = path === href;
-          return <Pressable key={name} style={i === 2 ? { width: 84, alignItems: 'center' } : st.tab} onPress={() => !on && router.dismissTo(href as '/')} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: on }}>
+          const on = path === href || (!e && ['/events', '/clubs'].includes(href) && path.startsWith(`${href}/`));
+          return <Pressable key={name} style={i === 2 ? { width: 84, alignItems: 'center' } : st.tab} onPress={() => path !== href && router.dismissTo(href as '/')} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: on }}>
             {i === 2 ? <View style={{ marginTop: -28 }}><View style={[s.under, { borderRadius: 40, top: 5, left: 0, right: 0, bottom: -5 }]} /><View style={[st.mid, on && { backgroundColor: c.sand }]}><Icon is={icon} /><Text style={st.tabText}>{name}</Text></View></View>
               : <><Icon is={icon} on={on} /><Text style={st.tabText}>{name}</Text>{on && <View style={{ width: 20, height: 4, borderRadius: 4, backgroundColor: INK, marginBottom: -5 }} />}</>}
           </Pressable>;
@@ -65,7 +65,8 @@ export function Bar({ event, club }: { event?: { id: number; name: string; my_ro
   const pick = event && event.my_role !== 'guest';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 58 }}>
-      <Pressable style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="button" accessibilityLabel={pick ? `${event.name}, menu` : club?.name ?? 'Cleo home'} onPress={() => (pick ? setMenu('event') : open(club ? `/clubs/${club.id}` : '/'))}>
+      {event && <Pressable style={[st.icon, { marginLeft: -10 }]} onPress={() => router.dismissTo('/campus' as '/')} accessibilityRole="link" accessibilityLabel="Campus home"><Icon is="quad" /></Pressable>}
+      <Pressable style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="button" accessibilityLabel={pick ? `${event.name}, menu` : club?.name ?? 'Cleo home'} onPress={() => (pick ? setMenu('event') : open(club ? `/clubs/${club.id}` : '/campus'))}>
         <Text style={[st.barText, { flexShrink: 1 }]} numberOfLines={1}>{pick ? event.name : club?.name ?? 'Cleo'}</Text>{pick && <Text style={st.barText}>▾</Text>}
       </Pressable>
       {me && <>
