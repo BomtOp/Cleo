@@ -1,10 +1,11 @@
 'use client';
 import type { EventDetail } from '@cleo/shared';
 import { useState } from 'react';
+import { ShareEvent } from '../parts/share';
 import { PickPhoto, Poster } from '@/components/fun';
 import { Screen } from '@/components/screen';
-import { Acts, Btn, Chips, Field, Form, Good, None, Oops, Panel, Row, Rows, Small, Stack, Submit, Switch, TextBtn, TextLink } from '@/components/ui';
-import { api, share, useAct, useEvent } from '@/lib/data';
+import { Acts, Btn, Chips, Face, Field, Form, Good, None, Oops, Panel, Row, Rows, Small, Stack, Submit, Switch, TextBtn, TextLink } from '@/components/ui';
+import { api, useAct, useApi, useEvent } from '@/lib/data';
 import { useId } from '@/lib/route';
 
 const USUAL = ['College ID', 'Your ticket on your phone', 'Water bottle', 'Laptop and charger', 'Comfortable shoes', 'Umbrella', 'Notebook and pen', 'A friend'];
@@ -41,8 +42,16 @@ function Editor({ e }: { e: EventDetail }) {
         {manage ? <Form submit={() => { words.act(() => api.patch(`/events/${e.id}`, { summary }), 'Saved'); }}><Field label="What is it, and who is it for?" area value={summary} set={setSummary} maxLength={1000} /><Oops>{words.error}</Oops><Acts><Submit busy={words.busy} disabled={summary === e.summary}>Save</Submit></Acts></Form> : <Good>{e.summary}</Good>}
         {manage && <Switch on={e.registration_open} set={(registration_open) => act(() => api.patch(`/events/${e.id}`, { registration_open }), registration_open ? 'People can get seats' : 'No new seats for now')}>People can get a seat</Switch>}
       </Panel>
-      <Panel title="Show it off">{['draft', 'proposed'].includes(e.status) ? <Small>The page opens to everyone once the event is approved.</Small> : <><Small>Anyone with the link can open the page, even without an account.</Small><Acts><Btn href={`/e/${e.slug}`}>See the page</Btn><Btn onClick={() => share(`/e/${e.slug}`, 'Link copied')}>Copy the link</Btn></Acts></>}
+      <Panel title="Show it off">{['draft', 'proposed'].includes(e.status) ? <Small>The page opens to everyone once the event is approved.</Small> : <><Small>Anyone with the link can open the page, even without an account.</Small><Acts><Btn href={`/e/${e.slug}`}>See the page</Btn></Acts></>}
         <TextLink href={`/events/${e.id}/album`}>Open the album</TextLink></Panel>
+      {!['draft', 'proposed'].includes(e.status) && <><ShareEvent e={{ ...e, colour: e.club.colour }} signedIn />{manage && <Spreading id={e.id} />}</>}
     </Stack>
   </>;
+}
+
+/** Whose links are bringing people in. */
+function Spreading({ id }: { id: number }) {
+  const { data } = useApi<{ name: string; user_id: number; visits: number; joined: number }[]>(`/events/${id}/shares`);
+  if (!data?.length) return null;
+  return <Panel title="Who's spreading the word"><Rows>{data.slice(0, 10).map((x) => <Row key={x.user_id} lead={<Face id={x.user_id} />} title={x.name} detail={`${x.visits} came to look`} end={`${x.joined} got a seat`} />)}</Rows></Panel>;
 }

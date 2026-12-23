@@ -1,12 +1,18 @@
 'use client';
-import { away, date, type Fun, guestTabs, plural, type PublicEvent, type TaskOpen, time, timeFull } from '@cleo/shared';
-import { useState } from 'react';
-import { Alarms, CheerBtn, Poster, Stamps } from '@/components/fun';
+import { away, date, type Fun, guestTabs, plural, type PublicEvent, rupees, type TaskOpen, type Ticket, time, timeFull } from '@cleo/shared';
+import { Alarms, CheerBtn, Poster, Stamps, Stars } from '@/components/fun';
 import { Screen } from '@/components/screen';
-import { Acts, B, Big, Br, Btn, Field, Good, None, Oops, P, Panel, Pick, Picks, Row, Rows, Small, Stack, TextBtn, TextLink, Time } from '@/components/ui';
-import { api, useAct, useApi } from '@/lib/data';
+import { Acts, B, Big, Br, Btn, Good, None, Oops, P, Panel, Row, Rows, Small, Stack, TextBtn, TextLink, Time } from '@/components/ui';
+import { api, toast, useAct, useApi, useMe } from '@/lib/data';
+import { useGo } from '@/lib/route';
+import { AskCleo } from './ask-cleo';
 import { Bring } from './bring';
+import { useClock } from './clock';
 import { Countdown } from './countdown';
+import { howMany, ReviewList } from './review-list';
+import { ShareEvent, useCameBy } from './share';
+import { Shop } from './shop';
+import { SpeakerRows } from './speakers';
 import { Timetable } from './timetable';
 
 /** The event as guests see it. `mine` is undefined when nobody is signed in. */
@@ -15,7 +21,13 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
   const jobs = useApi<TaskOpen[]>(id ? `/events/${id}/open-jobs` : null);
   const fun = useApi<Fun>(id ? `/events/${id}/fun` : null, 15000);
   const { act, error, busy } = useAct();
+  const go = useGo();
+  const me = useMe();
+  const by = useCameBy(slug || undefined);
+  const held = useApi<Ticket[]>(id && mine === 'held' ? '/me/tickets' : null).data?.find((t) => t.event.id === id)?.payment;
+  const clock = useClock(held?.holds_until);
   const p = e.data;
+  const seat = () => act(() => api.post<Ticket>(`/events/${id}/register${by ? `?by=${encodeURIComponent(by)}` : ''}`), (t) => { if (t.status === 'held' && t.payment) go.push(`/me/payments/${t.payment.id}`); else toast(t.status === 'waitlisted' ? "You're on the waitlist" : 'Done. Your ticket is ready'); });
   const on = mine && mine !== 'cancelled';
   const inside = mine === 'confirmed';
   const now = p?.schedule.find((s) => s.status === 'live');
@@ -30,17 +42,25 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
             {p.status === 'approved' && <Countdown to={p.starts_at} />}
             <Big>{p.summary}</Big>
             <P><B>{date(p.starts_at)}, {timeFull(p.starts_at)} to {timeFull(p.ends_at)}</B><Br />By {p.club}.{p.going > 0 && ` ${plural(p.going, 'person', 'people')} ${p.status === 'closed' ? 'went' : 'going'}.`}{p.status === 'closed' && ` That was ${away(p.starts_at)}.`}</P>
-            {on ? <Good>{mine === 'waitlisted' ? "You're on the waitlist. We'll message you if a seat opens." : 'You have a seat.'}</Good> : p.registration_open && !over && <Small>{p.seats_left ? plural(p.seats_left, 'seat') + ' left' : 'Full. You can join the waitlist.'}</Small>}
+            {!!p.club_rating.count && !over && <Rows><Row title={<Stars n={p.club_rating.average!} />} detail={`${p.club}'s other events: ${howMany(p.club_rating)}`} /></Rows>}
+            {mine === 'held' ? <Good>{clock ? `Your seat is held for ${clock}. Pay to keep it.` : 'Your seat is held. Pay to keep it.'}</Good> : on ? <Good>{mine === 'waitlisted' ? "You're on the waitlist. We'll message you if a seat opens." : 'You have a seat.'}</Good> : p.registration_open && !over && <Small>{`${p.price ? `${rupees(p.price)} each. ` : 'Free. '}${p.seats_left ? `${plural(p.seats_left, 'seat')} left` : 'Full, but you can join the waitlist.'}`}</Small>}
             <Oops>{error}</Oops>
-            {id && on && !over && <Acts><Btn small busy={busy} onClick={() => act(() => api.del(`/events/${id}/register`), 'Your seat is free for someone else')}>Give it up</Btn><Btn go href="/me/tickets">Show my ticket</Btn></Acts>}
-            {id && !on && p.registration_open && ['approved', 'live'].includes(p.status) && <Acts><Btn go busy={busy} onClick={() => act(() => api.post(`/events/${id}/register`), 'Done. Your ticket is ready')}>{p.seats_left ? 'Get a seat' : 'Join the waitlist'}</Btn></Acts>}
-            {!id && p.registration_open && !over && <Acts><Btn go href={`/signin?next=/events/${p.id}`}>Sign in to get a seat</Btn></Acts>}
+            {id && on && !over && <Acts><Btn small busy={busy} onClick={() => act(() => api.del(`/events/${id}/register`), 'Your seat is free for someone else')}>Give it up</Btn>{mine === 'held' ? <Btn go disabled={!held} href={held ? `/me/payments/${held.id}` : undefined}>{`Pay ${rupees(p.price)}`}</Btn> : <Btn go href="/me/tickets">Show my ticket</Btn>}</Acts>}
+            {id && !on && p.registration_open && ['approved', 'live'].includes(p.status) && <Acts><Btn go busy={busy} onClick={seat}>{!p.seats_left ? 'Join the waitlist' : p.price ? `Get a seat, ${rupees(p.price)}` : 'Get a seat'}</Btn></Acts>}
+            {!id && p.registration_open && !over && <Acts><Btn go href={me.data ? `/events/${p.id}` : `/signin?next=/events/${p.id}`}>{me.data ? 'Get a seat' : 'Sign in to get a seat'}</Btn></Acts>}
           </Panel>
           {id && fun.data && now && <Panel title="On stage now"><Big>{now.title}{now.speaker && `, ${now.speaker}`}</Big>
             {inside ? <CheerBtn key={now.id} total={fun.data.cheers[now.id]?.total ?? 0} left={50 - (fun.data.cheers[now.id]?.mine ?? 0)} send={(count) => api.post(`/events/${id}/schedule/${now.id}/cheer`, { count }).then(() => fun.mutate(), () => fun.mutate())} />
               : <Small>{`${fun.data.cheers[now.id]?.total ?? 0} cheers so far. Get a seat and add yours.`}</Small>}</Panel>}
-          {id && fun.data && over && inside && <HowWasIt id={id} fun={fun.data} />}
+          {over && <Panel title="How it went">{p.rating.count ? <><Stars n={p.rating.average!} big /><Small>{howMany(p.rating)}</Small></> : <None>No reviews yet.</None>}
+            {!!p.reviews.length && <ReviewList list={p.reviews} club={p.club} />}{id && <Acts><Btn go={inside} href={`/events/${id}/reviews`}>{inside ? 'Rate it' : 'Read the reviews'}</Btn></Acts>}</Panel>}
+          {id && p.ideas_open && <Panel title="Swipe to decide"><Big>What should happen here? Swipe on ideas and add your own.</Big><Acts><Btn href={`/events/${id}/ideas`}>Open the box</Btn></Acts></Panel>}
+          {!!p.speakers.length && <Panel title="Who's coming"><SpeakerRows list={p.speakers} /></Panel>}
           <Panel title="What's happening">{p.schedule.length ? <Timetable list={p.schedule} /> : <None>{p.status === 'closed' ? 'No programme was kept for this one.' : "The programme isn't out yet."}</None>}</Panel>
+          {!over && !id && <Panel title="Ask Cleo"><AskCleo slug={slug} name={p.name} /></Panel>}
+          {!over && id && <Panel title="Got a question?"><P>Food, dress code, how to get there. Cleo answers straight away.</P><Acts><Btn href={`/events/${id}/ask`}>Ask Cleo</Btn></Acts></Panel>}
+          {id && !over && <Shop id={id} quiet />}
+          {!over && <ShareEvent e={{ ...p, slug }} signedIn={!!id} />}
           {!over && <Bring id={p.id} list={p.bring} />}
           {fun.data && <Panel title="Your stamp card"><Stamps list={fun.data.stamps} /><Small>Cleo stamps these when they really happen.</Small></Panel>}
           {id && !over && <Panel title="Going on your own?"><P>Find a few people to go with, and a place to meet them.</P><Acts><Btn href={`/events/${id}/squads`}>Find a squad</Btn></Acts></Panel>}
@@ -49,16 +69,6 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
       </>}
     </Screen>
   );
-}
-
-export const VIBES: [string, string][] = [['electric', 'Electric'], ['fun', 'Good fun'], ['chill', 'Chill'], ['meh', 'Meh']];
-function HowWasIt({ id, fun }: { id: number; fun: Fun }) {
-  const [vibe, setVibe] = useState(fun.vibe?.vibe ?? '');
-  const [note, setNote] = useState(fun.vibe?.note ?? '');
-  const { act, error, busy } = useAct();
-  return <Panel title="How was it?"><Picks>{VIBES.map(([k, t]) => <Pick key={k} on={vibe === k} onClick={() => setVibe(k)} end={fun.vibes[k]}>{t}</Pick>)}</Picks>
-    <Field label="One thing for next year's team (optional)" value={note} set={setNote} maxLength={300} hint="They see this without your name." />
-    <Oops>{error}</Oops><Acts><Btn disabled={!vibe} busy={busy} onClick={() => act(() => api.put(`/events/${id}/vibe`, { vibe, note }), 'Thanks. That helps them')}>{fun.vibe ? 'Change it' : 'Send'}</Btn></Acts></Panel>;
 }
 
 /** Small jobs anyone suitable can pick up without being asked. */

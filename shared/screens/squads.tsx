@@ -1,6 +1,7 @@
 'use client';
 import { type Album, guestTabs, plural, type Squad } from '@cleo/shared';
 import { useState } from 'react';
+import { Elsewhere } from '../parts/share';
 import { Crowd, Screen } from '@/components/screen';
 import { Acts, Big, Btn, Face, Field, Form, None, Oops, Panel, Row, Rows, Small, Stack, Submit, TextBtn } from '@/components/ui';
 import { api, useAct, useApi, useEvent } from '@/lib/data';
@@ -25,7 +26,7 @@ export default function Squads() {
     <Screen title={mine ? mine.name : 'Find your squad'} event={event.data} needs={[event, read, album]} tabs={event.data?.my_role === 'guest' ? guestTabs(id) : undefined}
       scene={mine && <Crowd people={mine.people.map((p) => ({ id: p.id, name: p.name }))} />}>
       <Stack>
-        {mine ? <Panel title="Your squad"><Big>{`Meet here: ${mine.meet}`}</Big><Rows>{mine.people.map((p) => <Row key={p.id} lead={<Face id={p.id} />} title={p.name} />)}</Rows><Small>{mine.count < mine.size ? `${plural(mine.size - mine.count, 'place')} left.` : "You're full."}</Small><Oops>{error}</Oops>
+        {mine ? <Panel title="Your squad"><Big>{`Meet here: ${mine.meet}`}</Big><Rows>{mine.people.map((p) => <Row key={p.id} lead={<Face id={p.id} />} title={p.name}><Elsewhere handles={p.handles} /></Row>)}</Rows><Small>{mine.count < mine.size ? `${plural(mine.size - mine.count, 'place')} left.` : "You're full."}</Small><Oops>{error}</Oops>
           <TextBtn onClick={() => act(() => api.post(`/events/${id}/squads/leave`), `You left ${mine.name}`)}>Leave this squad</TextBtn></Panel>
           : !album.data?.can_add ? <Panel title="Going on your own?"><Big>Get a seat first, then join a few people who are going too.</Big><Acts><Btn go href={`/events/${id}`}>Get a seat</Btn></Acts></Panel>
           : on && <Panel title="Start your own"><Form submit={() => { act((key) => api.post(`/events/${id}/squads`, { name, meet, size: Number(size) }, key), "It's up. We'll tell you when someone joins"); }}>
