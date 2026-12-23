@@ -1,0 +1,20 @@
+# Render blueprint: one web service and one Postgres, both on the free plan.
+databases:
+  - name: cleo-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+services:
+  - type: web
+    name: cleo
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: cleo-db, property: connectionString }
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DEMO_MODE
+        value: "true"
