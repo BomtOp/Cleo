@@ -83,14 +83,22 @@ export type Notifications = {
   unread: number;
   items: { id: number; title: string; body: string; link: string; needs_ack: boolean; created_at: string; read_at: string | null; acked_at: string | null }[];
 };
-export type ClubRow = { id: number; name: string; tagline: string; colour: string; members: number; recruiting: boolean; my_role: string | null };
+export type ClubRow = {
+  id: number; name: string; tagline: string; colour: string; meets: string; members: number; recruiting: boolean; my_role: string | null;
+  president: { id: number; name: string } | null; next_event: { id: number; name: string; status: string; starts_at: string } | null; events_run: number;
+};
+export type Campus = {
+  todo: { title: string; detail: string; link: string; action: string; at: string | null }[]; events: EventOut[]; clubs: ClubRow[]; people: number;
+  news: { id: number; title: string; body: string; created_at: string; author: string; club: { id: number; name: string } }[];
+};
 export type Drive = { id: number; title: string; description: string; questions: string[]; closes_at: string; is_open: boolean };
 export type Club = {
   id: number; name: string; tagline: string; colour: string; my_role: string | null; drives: Drive[];
   events: { id: number; name: string; status: string; starts_at: string }[];
   members?: { id: number; user_id: number; name: string; role: string }[];
   committee?: { label: string; roles: { id: number; title: string; responsibilities: string; name: string }[] } | null;
-  announcements?: { id: number; title: string; body: string; created_at: string; author: string }[];
+  about: string; meets: string; member_count: number; runs_it: { user_id: number; name: string; role: string }[];
+  announcements: { id: number; title: string; body: string; created_at: string; author: string; is_public: boolean }[];
   tasks?: { id: number; title: string; status: 'todo' | 'doing' | 'done'; due_at: string | null; assignee: { id: number; name: string } | null }[];
 };
 export type Profile = {
