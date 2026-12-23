@@ -6,6 +6,8 @@ Cleo runs a college club's events, and helps the organisers recover when somethi
 
 One backend serves a website and a phone app. Both share the same screens and the same account.
 
+**Live:** https://cleo-2t77.onrender.com (it sleeps when nobody is using it, so the first visit can take a minute)
+
 Built for Dev Duel, Elan & nVision 2027, IIT Hyderabad.
 
 ## What it does
