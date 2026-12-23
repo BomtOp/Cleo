@@ -21,7 +21,7 @@ const EXTRA: Record<string, (c: string) => string> = {
  flower:()=>`<g transform="translate(76 22)"><g fill="#FF6FB1"><circle cy="-8" r="6"/><circle cx="8" cy="-2" r="6"/><circle cx="5" cy="7" r="6"/><circle cx="-5" cy="7" r="6"/><circle cx="-8" cy="-2" r="6"/></g><circle r="4.500" fill="#FFE3A6"/></g>`,
  headphones:c=>`<path d="M13 46C8 0 92 0 87 46" fill="none" stroke-width="9"/><path d="M13 46C8 0 92 0 87 46" fill="none" stroke="${c}" stroke-width="4"/><rect x="5" y="40" width="16" height="24" rx="8" fill="${c}"/><rect x="79" y="40" width="16" height="24" rx="8" fill="${c}"/>`,
  shades:()=>`<path d="M24 42h23l-2 12c-1 6-18 6-19 0zM53 42h23l-2 12c-1 6-18 6-19 0z" fill="${INK}"/><path d="M47 44h6" fill="none"/><path d="M30 46l5 0M59 46l5 0" stroke="#fff" stroke-width="2.500"/>`,
- party:()=>`<path d="M34 14L52-26l16 40q-16 7-34 0z" fill="#27A8FF"/><path d="M41-1l20 5M47-13l9 2" stroke="#fff" stroke-width="4" fill="none"/><circle cx="52" cy="-27" r="6" fill="#FF6FB1"/>`,
+ party:()=>`<path d="M35 17L51-6l15 23q-15 6-31 0z" fill="#27A8FF"/><path d="M43 7l16 5" stroke="#fff" stroke-width="4" fill="none"/><circle cx="51" cy="-6" r="4.5" fill="#FF6FB1"/>`,
  bandana:()=>`<path d="M16 34q34-16 68 0v9q-34-14-68 0z" fill="#FF6FB1"/><path d="M84 38l13-6-3 11 6 7-15-3z" fill="#FF6FB1"/><path d="M33 33h.1M46 30h.1M59 31h.1M71 34h.1" stroke="#fff" stroke-width="4"/>`};
 function person(p: Look, mood: Mood = 'happy'): string {const [bk,fr]=HAIR[p.hair];
  const arm=(x: number, k: string)=>`<g class="arm ${k}" style="transform-origin:${x}px 82px"><rect x="${x-5}" y="78" width="10" height="25" rx="5" fill="${p.top}"/><circle cx="${x}" cy="104" r="5.500" fill="${p.skin}"/></g>`;

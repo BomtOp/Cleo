@@ -24,10 +24,7 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
     <Screen title={p?.name ?? ''} needs={[e]} height={0} bare={!id} event={id && p ? { id, name: p.name, my_role: 'guest' } : undefined} tabs={id ? guestTabs(id) : undefined}>
       {p && <>
         <Alarms list={p.alerts} />
-        <Stack>
-          <Poster e={p} big />
-          {fun.data && <Panel title="Your stamp card"><Stamps list={fun.data.stamps} /><Small>Cleo stamps these when they really happen.</Small></Panel>}
-        </Stack>
+        <Poster e={p} big />
         <Stack>
           <Panel title={p.status === 'live' ? "It's on now!" : over ? 'That was fun' : 'Are you in?'}>
             {p.status === 'approved' && <Countdown to={p.starts_at} />}
@@ -45,6 +42,7 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
           {id && fun.data && over && inside && <HowWasIt id={id} fun={fun.data} />}
           <Panel title="What's happening">{p.schedule.length ? <Timetable list={p.schedule} /> : <None>{p.status === 'closed' ? 'No programme was kept for this one.' : "The programme isn't out yet."}</None>}</Panel>
           {!over && <Bring id={p.id} list={p.bring} />}
+          {fun.data && <Panel title="Your stamp card"><Stamps list={fun.data.stamps} /><Small>Cleo stamps these when they really happen.</Small></Panel>}
           {id && !over && <Panel title="Going on your own?"><P>Find a few people to go with, and a place to meet them.</P><Acts><Btn href={`/events/${id}/squads`}>Find a squad</Btn></Acts></Panel>}
           {!!jobs.data?.length && <OpenJobs id={id!} jobs={jobs.data} />}
         </Stack>
