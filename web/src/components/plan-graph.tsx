@@ -1,6 +1,6 @@
 'use client';
 import '@xyflow/react/dist/style.css';
-import { type Plan, status, time } from '@cleo/shared';
+import { layout, type Plan, status, time } from '@cleo/shared';
 import { Background, Controls, type Edge, Handle, MarkerType, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react';
 import { useMemo } from 'react';
 import { Mark } from './ui';
@@ -15,21 +15,6 @@ const Job = ({ data }: NodeProps<JobNode>) => {
   </div>;
 };
 const types = { job: Job };
-
-/** Left to right by how many jobs come first; top to bottom by start time. */
-export function layout(plan: Plan) {
-  const tasks = plan.tasks.filter((t) => t.status !== 'cancelled');
-  const depth = new Map<number, number>();
-  const find = (id: number): number => {
-    if (!depth.has(id)) {
-      depth.set(id, 0); // the backend refuses loops; this keeps a bad answer from hanging the page
-      depth.set(id, Math.max(0, ...plan.links.filter((l) => l.after === id).map((l) => find(l.before) + 1)));
-    }
-    return depth.get(id)!;
-  };
-  const rows: number[] = [];
-  return tasks.map((t) => { const x = find(t.id); rows[x] = (rows[x] ?? -1) + 1; return { t, x: x * 240, y: rows[x] * 96 }; });
-}
 
 export default function PlanGraph({ plan, chosen, choose, glow }: { plan: Plan; chosen: number | null; choose: (id: number) => void; glow: Glow }) {
   const nodes = useMemo<JobNode[]>(() => layout(plan).map(({ t, x, y }) => ({

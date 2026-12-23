@@ -1,18 +1,12 @@
 'use client';
-import { INK, type Resource, time, timeFull } from '@cleo/shared';
+import { INK, kitArt, type Resource, time, timeFull } from '@cleo/shared';
 import { useEffect, useRef } from 'react';
 import { clamp, drag, rub, Spring } from '@/lib/spring';
-
-const art = (r: Resource) => (r.kind === 'venue' ? '<path d="M6 30L36 8l30 22v34H6z" fill="#fff"/><path d="M28 64V44h16v20z" fill="#27A8FF"/>'
-  : /project|screen/.test(r.category) ? '<path d="M8 26h56v30H8z" fill="#fff"/><circle cx="48" cy="41" r="10" fill="#27A8FF"/><path d="M16 36h14M16 44h14M16 56v8M56 56v8"/>'
-  : /sound|speaker|audio|mic/.test(r.category) ? '<path d="M8 12h24v52H8zM40 12h24v52H40z" fill="#fff"/><circle cx="20" cy="46" r="8" fill="#27A8FF"/><circle cx="52" cy="46" r="8" fill="#27A8FF"/><circle cx="20" cy="26" r="4"/><circle cx="52" cy="26" r="4"/>'
-  : /camera/.test(r.category) ? '<path d="M8 22h12l5-8h22l5 8h12v38H8z" fill="#fff"/><circle cx="36" cy="40" r="12" fill="#27A8FF"/>'
-  : '<path d="M8 26h56v36H8zM26 26V14h20v12" fill="#fff"/><path d="M8 42h56M32 38h8v8h-8z" fill="#27A8FF"/>');
 
 /** Things standing on the ground. The chosen one is bigger. */
 export const Shelf = ({ items, chosen, choose }: { items: Resource[]; chosen?: number; choose: (id: number) => void }) => (
   <div className="set">{items.map((x, i) => <button key={x.id} type="button" className="thing" style={{ left: `calc(${(100 / items.length) * (i + 0.5)}% - 48px)`, height: 150, paddingTop: 29 }} aria-pressed={x.id === chosen} onClick={() => choose(x.id)}>
-    <svg viewBox="0 0 72 72" fill="none" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" aria-hidden style={{ transform: x.id === chosen ? 'scale(1.22)' : 'none', transformOrigin: '50% 90%', transition: 'transform .28s cubic-bezier(.3,1.5,.5,1)' }} dangerouslySetInnerHTML={{ __html: art(x) }} /><span>{x.name}</span></button>)}</div>
+    <svg viewBox="0 0 72 72" fill="none" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" aria-hidden style={{ transform: x.id === chosen ? 'scale(1.22)' : 'none', transformOrigin: '50% 90%', transition: 'transform .28s cubic-bezier(.3,1.5,.5,1)' }} dangerouslySetInnerHTML={{ __html: kitArt(x) }} /><span>{x.name}</span></button>)}</div>
 );
 
 type Lane = { from: number; to: number; len: number; step: number; at: number; set: (t: number) => void; snap: (t: number) => number; bad: boolean; can: boolean; say: string; taken: { id: number; from: number; to: number; name: string }[] };

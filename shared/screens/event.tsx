@@ -1,7 +1,7 @@
 'use client';
 import { useId } from '@/lib/route';
-import { QuadHome } from '@/components/quad-home';
 import { Screen } from '@/components/screen';
+import { QuadHome } from '../parts/quad-home';
 import { GuestEvent } from '../parts/guest-event';
 import { useEvent } from '@/lib/data';
 
