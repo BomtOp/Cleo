@@ -68,7 +68,9 @@ def test_strangers_see_only_the_public_page(as_):
     out("GET", "/events/1", 401)
     page = out("GET", "/public/events/campus-technology-fest-2027", 200)
     assert set(page) == {"id", "name", "summary", "status", "starts_at", "ends_at", "club", "seats_left", "registration_open", "schedule",
-                         "colour", "poster", "bring", "alerts", "going"}
+                         "colour", "poster", "bring", "alerts", "going", "price", "ideas_open", "rating", "club_rating", "speakers", "reviews"}
+    past = out("GET", "/public/events/code-sprint-2026", 200)
+    assert past["reviews"] and all(" " not in r["by"] for r in past["reviews"])  # first names only
     out("GET", "/public/events/campus-photo-walk", 404)  # still waiting for approval
     zoya = as_("zoya")
     zoya("GET", "/events/1/overview", 403)

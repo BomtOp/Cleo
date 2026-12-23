@@ -89,6 +89,28 @@ MORE_CLUBS = [
     ("Outdoor Club", "Trails, tents and early starts", "orange", "Weekend treks for every level, and a kit room with tents and sleeping bags to borrow.",
      "Wednesdays, 7 PM, Main gate", "Ishaan Bhat", ["Kunal Mitra", "Sana Rizvi", "Pranav Hegde"], "Trek leads", ("Bring water on Sunday", "Two litres each. The stream on the ridge trail is dry.")),
 ]
+KNOWN = (  # what the fest's organisers have already answered
+    ("Will food be provided?", "Yes. Lunch on the lawn is included with your ticket, and there's a marked vegan tray. Snacks after that are on you."),
+    ("Is there going to be a DJ night?", "No DJ this time. The day ends with the prize giving. Music Society's Open Mic Night is in two days if you want loud."),
+    ("What is the dress code?", "Wear what you like. Closed shoes if you're going into the robot arena."),
+    ("Is accommodation available?", "Not for this one, it's a single day. If you're coming from another college, ask at the help desk about guest rooms."),
+    ("Is there a bus or shuttle?", "The usual campus shuttle runs all day and stops at the main gate, two minutes from the auditorium."))
+IDEAS = {  # event: the question, then ideas as text, who had it, and how many people swiped right and left
+    "campus-technology-fest-2027": ("What should next year's fest have?", (
+        ("A quiet room to sit in for ten minutes", "Sara", 19, 2), ("Let us borrow a laptop for workshops", "Nikhil", 15, 4), ("Midnight hackathon with free chai", "Yash", 21, 1),
+        ("Alumni who failed at something, telling us how", "Hina", 12, 5), ("Human vs robot tug of war", "Dev", 17, 6), ("Longer lunch break", "Pooja", 9, 8))),
+    "open-mic-night": ("What do you want on the night?", (
+        ("One song everyone sings together", "Neha", 16, 2), ("A slot for bad poetry", "Hina", 13, 3), ("Comedy between the bands", "Omkar", 11, 3),
+        ("Someone to teach three chords before it starts", "Divya", 8, 1), ("Shorter gaps between acts", "Nikhil", 6, 2))),
+    "robot-night": ("Which match do you want to see?", (
+        ("Sumo with robots built that afternoon", "Dev", 14, 2), ("Robot dance-off, judged by applause", "Aisha", 12, 4), ("Let first years drive one", "Sara", 15, 0)))}
+REVIEWS = {
+    "code-sprint-2026": (("Sara", 5, "First hackathon where someone explained things to me. Mentors stayed all night.", ""),
+                         ("Nikhil", 4, "Great problems. The Wi-Fi gave up at 2 AM.", "Fair. We've booked a second access point for the next one."),
+                         ("Neha", 5, "", ""), ("Pooja", 3, "Too few plug points for the number of laptops.", "")),
+    "autumn-showcase": (("Nikhil", 5, "The group number after the power cut, by torchlight, was the best thing I saw this year.", ""),
+                        ("Sara", 4, "Brilliant dancing. Started forty minutes late.", "Sorry. We're building the stage the night before from now on."), ("Joel", 4, "", "")),
+    "freshers-jam": (("Sara", 5, "Nobody was good and it was perfect.", ""), ("Yash", 4, "Loud in the best way.", ""), ("Divya", 4, "", ""))}
 SAMPLES = Path(__file__).parent / "samples"  # our own drawings, standing in for photos
 BRING = {
     "campus-technology-fest-2027": ["College ID", "Your ticket on your phone", "Water bottle", "Laptop, if you're in the workshop", "A charger you don't mind sharing"],
@@ -467,6 +489,85 @@ class Builder:
                 self.db.add_all([Vibe(event_id=events[slug].id, user_id=who(x), vibe=v, note=note) for x, v, note in (
                     ("Nikhil", "electric", "More of this, please."), ("Sara", "electric", ""), ("Zoya", "fun", "Start on time next year."), ("Joel", "chill", ""))])
 
+    def reach(self):
+        """Links, reviews, questions, ideas, speakers, permissions and payments. Also works on older sample data."""
+        self.users |= {u.name.split()[0]: u for u in self.db.scalars(select(User).where(User.institution_id == 1))}
+        events = {e.slug: e for e in self.db.scalars(select(Event))}
+        clubs = {c.name: c for c in self.db.scalars(select(Club))}
+        fest = events.get("campus-technology-fest-2027")
+        if fest is None or "Aisha" not in self.users:
+            return
+        who = lambda name: self.users[name].id
+        for name, club in clubs.items():  # names nobody uses, so a tap never lands on a stranger
+            club.handles = {"instagram": f"cleo.sample.{name.split()[0].lower()}", "linkedin": f"cleo-sample-{name.split()[0].lower()}"}
+        for name in ("Sara", "Nikhil", "Ritika", "Ananya"):
+            self.users[name].handles = {"instagram": f"cleo.sample.{name.lower()}"}
+        for q, a in KNOWN:
+            self.add(Question(event_id=fest.id, text=q, answer=a, answered_by=who("Ananya"), answered_at=self.at(-4000)))
+        ask = self.add(Question(event_id=fest.id, text="Can I bring a friend from another college?", created_at=self.at(-35)))
+        self.db.add_all([QuestionAsker(question_id=ask.id, user_id=who(x)) for x in ("Sara", "Nikhil", "Pooja")])
+        crowd = [u.id for u in self.users.values() if u.campus_role == "student" and u.email not in DEMO_LOGINS]
+        for slug, (prompt, ideas) in IDEAS.items():
+            if slug not in events:
+                continue
+            events[slug].ideas_open, events[slug].ideas_prompt = True, prompt
+            for n, (what, name, up, down) in enumerate(ideas):
+                idea = self.add(Idea(event_id=events[slug].id, user_id=who(name), text=what, created_at=self.at(-900 + 40 * n)))
+                voters = [u for u in crowd[n * 3:] + crowd[: n * 3] if u != idea.user_id][: up + down]
+                self.db.add_all([IdeaVote(idea_id=idea.id, user_id=u, up=i < up) for i, u in enumerate(voters)])
+        for slug, rows in REVIEWS.items():
+            if slug not in events:
+                continue
+            e = events[slug]
+            for n, (name, stars, words, reply) in enumerate((*rows, ("Zoya", 0, "", ""))):  # Zoya went to all of them and hasn't rated one yet
+                if not self.db.scalar(select(Registration.id).where(Registration.event_id == e.id, Registration.user_id == who(name))):
+                    self.add(Registration(event_id=e.id, user_id=who(name), ticket_code=secrets.token_urlsafe(9), checked_in_at=e.starts_at, created_at=e.starts_at))
+                if stars:
+                    self.add(Review(event_id=e.id, user_id=who(name), stars=stars, text=words, reply=reply, created_at=e.ends_at + timedelta(hours=3 + n)))
+        items = {i.title: i for i in self.db.scalars(select(RunItem).where(RunItem.event_id == fest.id))}
+        for kind, name, job, org, bio, part, session, checked in (
+                ("chief_guest", "Dr. Meera Krishnan", "Chief Architect", "Lattice Systems (fictional)",
+                 "Built payment software that works on the cheapest phones and the worst networks. Started out fixing radios in her uncle's shop.",
+                 "Gives the keynote and hands out the prizes", ("Keynote: Software for a billion people", "Prize giving"), True),
+                ("speaker", "Imran Siddiqui", "Founder", "Tiffin Trail (fictional)", "Left college with a delivery app and forty regulars. Now feeds nine campuses.",
+                 "On the founders' panel", ("Panel: Students who ship",), True),
+                ("judge", "Prof. Kavitha Raman", "Head of Robotics", "Deccan Institute (fictional)", "Has judged robot fights for twelve years and still ducks.",
+                 "Judges the arena", ("Robot arena qualifiers",), False)):
+            s = Speaker(event_id=fest.id, kind=kind, name=name, designation=job, organisation=org, bio=bio, part=part,
+                        links=[f"https://example.com/{name.split()[-1].lower()}"], checked_by=who("Ananya") if checked else None)
+            s.sessions = [items[t] for t in session if t in items]
+            self.add(s)
+        menon, office = (self.db.scalar(select(User).where(User.campus_role == r).order_by(User.id)) for r in ("faculty", "admin"))
+        for title, detail, holder, by, state, reason, ago, due in (
+                ("Loudspeakers outside until 10 PM", "For the arena finals. We'll point them away from the hostels.", "Sound team", menon, "granted", "Fine, but off at 10 sharp.", 5000, None),
+                ("Stay in the auditorium after hostel hours", "Eight of us to pack up. Names are with the warden.", "Stage crew", menon, "waiting", "", 150, 200),
+                ("Fire safety check for the robot arena", "Batteries are being charged in the hall.", "Vikram Shetty", "Campus fire officer", "waiting", "", 300, 90),
+                ("Food stall on the library lawn", "", "Hospitality team", office, "denied", "Exams are on in the reading room. The lunch lawn is free.", 7000, None)):
+            person = by if isinstance(by, User) else None
+            done = state != "waiting"
+            self.add(Permission(event_id=fest.id, title=title, detail=detail, holder=holder, decider=person.name if person else by, decider_id=person and person.id, status=state,
+                                reason=reason, asked_by=who("Ananya"), asked_at=self.at(-ago - 600), needed_by=self.at(due) if due else None,
+                                decided_by=person.id if done else None, decided_at=self.at(-ago) if done else None))
+        for name, visits, joined in (("Sara", 34, ("Pooja", "Neha")), ("Ananya", 21, ("Lakshmi",)), ("Nikhil", 8, ())):
+            link = self.add(ShareLink(event_id=fest.id, user_id=who(name), code=secrets.token_urlsafe(6), visits=visits))
+            for r in self.db.scalars(select(Registration).where(Registration.event_id == fest.id, Registration.user_id.in_([who(x) for x in joined]))):
+                r.share_id = link.id
+
+        def paid(event, name, label, amount, method, ago, **what):
+            self.add(Payment(code=f"CLEO-{secrets.token_hex(4).upper()}", event_id=event.id, user_id=who(name), label=f"{label}, {event.name}" if what.get("extra_id") else f"{label} {event.name}",
+                             amount=amount, status="paid", method=method, reference=f"practice_{secrets.token_hex(6)}", holds_until=self.at(-ago + 10), created_at=self.at(-ago - 1),
+                             paid_at=self.at(-ago), **what))
+
+        shirt = self.add(Extra(event_id=fest.id, name="Fest T-shirt", price=249, stock=60), Extra(event_id=fest.id, name="Evening snack box", price=60, stock=120))
+        for n, (name, method) in enumerate((("Nikhil", "upi"), ("Sara", "card"), ("Neha", "upi"), ("Zoya", "wallet"))):
+            paid(fest, name, "Fest T-shirt", 249, method, 700 - 90 * n, extra_id=shirt.id)
+        if mic := events.get("open-mic-night"):
+            mic.price = 99
+            for n, r in enumerate(self.db.scalars(select(Registration).where(Registration.event_id == mic.id, Registration.status == "confirmed")).all()):
+                paid(mic, r.user.name.split()[0], "Ticket for", 99, ("upi", "netbanking", "upi", "card")[n % 4], 800 - 60 * n, registration_id=r.id)
+            if news := self.db.scalar(select(Announcement).where(Announcement.title == "Open mic sign-ups are open")):
+                news.event_id = mic.id
+
     def photo(self, event, file, name, caption="", kind="album", at=0):
         full, thumb, w, h = shrink(b64encode((SAMPLES / f"{file}.jpg").read_bytes()).decode())
         return self.add(Photo(key=secrets.token_urlsafe(16), event_id=event.id, user_id=self.users[name].id, kind=kind, caption=caption,
@@ -483,6 +584,7 @@ def build(db: Session) -> None:
     b.club_life()
     b.campus()
     b.together()
+    b.reach()
     # The runbook is made by the same code an organiser would use.
     from .api.memory import make_runbook
 
@@ -499,6 +601,8 @@ def seed_if_empty() -> None:
             Builder(db).campus()  # sample data from an earlier version: add what's new, keep what's there
         if not db.scalar(select(Helpline.id).where(Helpline.event_id.is_(None)).limit(1)):
             Builder(db).together()
+        if not db.scalar(select(Speaker.id).limit(1)) and not db.scalar(select(Question.id).limit(1)):
+            Builder(db).reach()
         db.commit()
 
 
