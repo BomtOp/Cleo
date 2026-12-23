@@ -31,7 +31,7 @@ from ..models import (
     RunItem,
     Task,
 )
-from . import bookings, crew, planning
+from . import alerts, bookings, crew, planning
 from .notify import tell
 
 KINDS = ("no_show", "equipment_down", "venue_closed", "speaker_delay", "gate_overflow", "other")
@@ -553,14 +553,17 @@ def _do_extend_booking(db, event, action, actor_id, cause):
 
 
 def _do_move_items(db, event, action, actor_id, cause):
+    first = db.get(RunItem, action.params["moves"][0]["id"])
+    late = round((datetime.fromisoformat(action.params["moves"][0]["starts_at"]) - first.starts_at).total_seconds() / 60)
     for m in action.params["moves"]:
         item = db.get(RunItem, m["id"])
         item.starts_at, item.ends_at = datetime.fromisoformat(m["starts_at"]), datetime.fromisoformat(m["ends_at"])
         record(db, "run_item", item, f"“{item.title}” has a new time", actor_id=actor_id, event_id=event.id, cause=cause)
-    people = db.scalars(select(Assignment.user_id).join(Task).where(
-        Task.event_id == event.id, Assignment.status.in_(ASSIGNMENT_ON)).distinct())
-    tell(db, people, f"The {event.name} schedule changed", "Check the new times.", link=f"/events/{event.id}/schedule",
-         event_id=event.id, needs_ack=True)
+    moved = len(action.params["moves"]) - 1
+    after = f" {moved} more session{'s' if moved > 1 else ''} moved with it." if moved else ""
+    if event.status in ("approved", "live"):  # before that, nobody outside the team knows the times
+        alerts.announce(db, event, "delay", f"“{first.title}” starts {late} min later", f"The new times are on the timetable.{after}",
+                        actor_id=actor_id, team_link=f"/events/{event.id}/schedule")
 
 
 def _do_pause(db, event, action, actor_id, cause):
@@ -591,8 +594,10 @@ def resolve(db: Session, event: Event, incident: Incident, how: str, *, actor_id
     move(db, "incident", incident, "resolved", f"{how}: {incident.title}", actor_id=actor_id, event_id=event.id,
          cause=cause_of(incident))
     incident.resolved_at = now()
-    tell(db, crew.organisers(db, event) | {incident.reporter_id}, f"{how}: {incident.title}",
-         link=f"/events/{event.id}/incidents/{incident.id}", event_id=event.id)
+    team = alerts.everyone(db, event)[0]
+    for who in crew.organisers(db, event) | {incident.reporter_id}:  # a guest who asked for help can't open the problem itself
+        tell(db, [who], f"{how}: {incident.title}", event_id=event.id,
+             link=f"/events/{event.id}/incidents/{incident.id}" if who in team else f"/events/{event.id}/help")
 
 
 def _waiting_action(db: Session, key: str, value: int) -> RecoveryAction | None:
