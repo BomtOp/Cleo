@@ -1,0 +1,11 @@
+{
+  "name": "cleo",
+  "private": true,
+  "workspaces": ["shared", "web", "mobile"],
+  "scripts": {
+    "api": "cd backend && uv run uvicorn app.main:app --reload --port 8000",
+    "web": "npm run dev -w web",
+    "mobile": "npm run start -w mobile",
+    "check": "npm run check -w web && npm run check -w mobile"
+  }
+}
