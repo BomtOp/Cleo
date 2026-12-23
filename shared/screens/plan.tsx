@@ -83,6 +83,7 @@ export default function PlanPage() {
           : !moved.length && <Panel><Big>{open.length ? 'Slide a job to see what else has to move, or open one to change it.' : 'Add a job to get started.'}</Big></Panel>}
         {manage && !locked && <Panel><More label="Add a job"><TaskForm id={id} plan={p!} at={open.at(-1)?.ends_at ?? event.data!.starts_at} /></More>
           <More label="Add a team"><NewTeam id={id} /></More></Panel>}
+        {manage && !locked && !event.data!.poster && <Panel title="Make it stand out"><Big>Cleo drew you a poster. Got your own? Put it up, and say what people should carry.</Big><Acts><Btn href={`/events/${id}/page`}>Poster and details</Btn></Acts></Panel>}
       </Stack>
     </Screen>
   );

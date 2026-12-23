@@ -23,7 +23,7 @@ export function Poster({ e, href, big, width }: { e: PosterOf; href?: string; bi
     <Shade />
     <View style={[st.poster, { backgroundColor: clubColour(e.colour)[0] }]}>
       {e.poster ? <Image source={{ uri: photoUrl(e.poster, !big) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : w > 0 && <Svg xml={posterArt(e.name, e.colour)} w={w} h={(w * 4) / 3} />}
-      <View style={[st.sticker, !!e.poster && { top: undefined, left: undefined, right: 12, bottom: 14 }, on && { backgroundColor: c.trouble }]}><Text style={st.stickerText}>{on ? 'On now!' : e.status === 'closed' ? 'Been and gone' : date(e.starts_at)}</Text></View>
+      <View style={[st.sticker, !!e.poster && { top: 'auto' as const, left: 'auto' as const, right: 12, bottom: 14 }, on && { backgroundColor: c.trouble }]}><Text style={st.stickerText}>{on ? 'On now!' : e.status === 'closed' ? 'Been and gone' : date(e.starts_at)}</Text></View>
       {!e.poster && <View style={[st.plate, big && { left: 16, right: 16, bottom: 18, paddingVertical: 14, paddingHorizontal: 16 }]}><Text style={{ fontFamily: LOUD, color: INK, letterSpacing: 0.4, fontSize: big ? 38 : small ? 20 : 25, lineHeight: big ? 40 : small ? 22 : 27 }}>{e.name}</Text>
         {!big && e.status !== 'closed' && <Text style={{ fontFamily: fig(600), color: c.mute, fontSize: small ? 12.5 : 13.5, lineHeight: 17, marginTop: 2 }}>{on ? "Until it's over" : `${timeFull(e.starts_at)}, ${away(e.starts_at)}`}</Text>}</View>}
     </View>
