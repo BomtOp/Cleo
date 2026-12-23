@@ -5,7 +5,7 @@ import { useGo, useQuery } from '@/lib/route';
 import { Bunting } from '@/components/bunting';
 import { Screen } from '@/components/screen';
 import { Acts, Btn, Field, Form, fromLocal, Group, More, None, Oops, Pair, Panel, Pick, Picks, Small, Stack, Submit, toLocal, valid, Why } from '@/components/ui';
-import { api, remember, useAct, useApi, useMe } from '@/lib/data';
+import { api, useAct, useApi, useMe } from '@/lib/data';
 
 type Draft = { key: string; title: string; team: string; start: number; length: number; skill: string; people: number; criticality: string; kind: string; needs: string[]; prefers: string[] };
 type Blueprint = { tasks: Draft[]; capacity: number; length_minutes: number; found: string[]; assumed: string[] };
@@ -45,7 +45,7 @@ export default function NewEvent() {
     setTried(true);
     if (Object.values(wrong).some(Boolean)) return;
     act((key) => api.post('/events', { club_id: clubId, name: f.name.trim(), summary: f.summary, starts_at: fromLocal(f.starts), ends_at: fromLocal(f.ends), capacity: Number(f.capacity), tasks }, key),
-      (r: { id: number }) => { remember(r.id); go.push(`/events/${r.id}/plan`); });
+      (r: { id: number }) => { go.push(`/events/${r.id}/plan`); });
   }
   const pole = (ok: boolean): Status => (ok ? 'ok' : 'time');
   return (

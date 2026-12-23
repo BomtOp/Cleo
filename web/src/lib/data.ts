@@ -4,13 +4,11 @@ import { useEffect } from 'react';
 
 export { refresh, toast, useToast } from '@cleo/shared';
 export const api = makeApi({ base: '/api' });
-const store = { get: (k: string) => localStorage.getItem(k), set: (k: string, v: string | null) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)) };
-export const { useApi, useMe, useEvent, useClub, useCurrentEvent, remember, useAct } = makeHooks(api, store);
+export const { useApi, useMe, useEvent, useClub, useLiveEvent, useEventHere, useAct } = makeHooks(api);
 
 /** The backend sets the sign-in cookie. Whatever the last person was looking at is forgotten. */
 export async function signIn(path: string, body?: unknown) {
   await api.post(path, body);
-  remember(null);
   await startOver();
 }
 export const reload = (path: string) => { location.href = path; };
@@ -25,7 +23,6 @@ export async function share(path: string, said: string) {
 export function useLive(eventId: number | undefined, on = true) {
   useEffect(() => {
     if (!eventId || !on) return;
-    remember(eventId);
     let latest: number | null = null;
     const source = new EventSource(`/api/events/${eventId}/stream`);
     source.onmessage = (m) => {

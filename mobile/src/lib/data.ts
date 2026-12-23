@@ -75,7 +75,7 @@ export const api: Api = {
     }
   },
 };
-export const { useApi, useMe, useEvent, useClub, useCurrentEvent, remember, useAct } = makeHooks(api, store, keep);
+export const { useApi, useMe, useEvent, useClub, useLiveEvent, useEventHere, useAct } = makeHooks(api, keep);
 
 /** Signing in gives a token, kept in the phone's keychain. The last person's data goes first. */
 export async function signIn(path: string, body?: unknown) {
@@ -86,7 +86,6 @@ export async function signIn(path: string, body?: unknown) {
 }
 async function clear() {
   store.set(QUEUE, null);
-  remember(null);
   await forgetReads();
 }
 export async function signOut() {
@@ -100,7 +99,6 @@ export async function signOut() {
 export function useLive(eventId: number | undefined, on = true) {
   useFocusEffect(useCallback(() => {
     if (!eventId || !on) return;
-    remember(eventId);
     let latest: number | null = null;
     const ask = async () => {
       if (AppState.currentState !== 'active' && Platform.OS !== 'web') return;

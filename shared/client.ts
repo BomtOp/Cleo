@@ -30,8 +30,7 @@ export function useToast() {
   return [t, () => set(null)] as const;
 }
 
-const KEY = 'cleo.event';
-export function makeHooks(api: Api, store: Store, keep?: (path: string, data: unknown) => void) {
+export function makeHooks(api: Api, keep?: (path: string, data: unknown) => void) {
   /** Read something. Every screen's reads go through here, so they all refresh together. */
   function useApi<T>(path: string | null | false): SWRResponse<T, ApiError> {
     return useSWR<T, ApiError>(path || null, api.get, {
@@ -45,15 +44,16 @@ export function makeHooks(api: Api, store: Store, keep?: (path: string, data: un
   const useEvent = (id: number) => useApi<EventDetail>(`/events/${id}`);
   const useClub = (id: number) => useApi<Club>(`/clubs/${id}`);
 
-  /** The event the dock points at: the last one opened, or whichever is on now. */
-  function useCurrentEvent(): EventOut | undefined {
-    const { data } = useApi<EventOut[]>('/events');
-    const [saved, setSaved] = useState(0);
-    useEffect(() => setSaved(Number(store.get(KEY)) || 0), []);
-    const mine = data?.filter((e) => e.my_role !== 'guest');
-    return mine?.find((e) => e.id === saved) ?? mine?.find((e) => e.status === 'live') ?? mine?.find((e) => !['closed', 'cancelled'].includes(e.status)) ?? mine?.at(-1);
+  /** The event running now that this person works on, if there is one. */
+  function useLiveEvent(): EventOut | undefined {
+    return useApi<EventOut[]>('/events').data?.find((e) => e.status === 'live' && e.my_role !== 'guest');
   }
-  const remember = (eventId: number | null) => store.set(KEY, eventId === null ? null : String(eventId));
+  /** The event whose tools the menu should show: only while someone who works on it is inside it. */
+  function useEventHere(path: string): number | undefined {
+    const { data } = useApi<EventOut[]>('/events');
+    const id = Number(path.match(/^\/events\/(\d+)/)?.[1]);
+    return id && (!data || data.some((e) => e.id === id && e.my_role !== 'guest')) ? id : undefined;
+  }
 
   /**
    * Do something, then refresh. Handles the three things every button needs: no double taps, a plain
@@ -100,5 +100,5 @@ export function makeHooks(api: Api, store: Store, keep?: (path: string, data: un
     return { act, error, busy, clear: () => setError('') };
   }
 
-  return { useApi, useMe, useEvent, useClub, useCurrentEvent, remember, useAct };
+  return { useApi, useMe, useEvent, useClub, useLiveEvent, useEventHere, useAct };
 }
