@@ -2,7 +2,7 @@
 import re
 import secrets
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -54,10 +54,11 @@ def event_out(db, e: Event, user: User | None) -> dict:
         Registration.event_id == e.id, Registration.status == "confirmed"))
     mine = db.scalar(select(Registration.status).where(
         Registration.event_id == e.id, Registration.user_id == user.id)) if user else None
+    club = db.get(Club, e.club_id)
     return {
         "id": e.id, "name": e.name, "slug": e.slug, "summary": e.summary, "status": e.status, "starts_at": e.starts_at,
         "ends_at": e.ends_at, "capacity": e.capacity, "going": going, "registration_open": e.registration_open,
-        "club": {"id": e.club_id, "name": db.get(Club, e.club_id).name}, "my_registration": mine,
+        "club": {"id": club.id, "name": club.name, "colour": club.colour}, "my_registration": mine, "poster": e.poster, "bring": e.bring,
         "my_role": event_role(db, user, e),
     }
 
@@ -179,6 +180,7 @@ class EditEvent(BaseModel):
     capacity: int | None = Field(None, ge=1, le=20000)
     registration_open: bool | None = None
     lessons: str | None = Field(None, max_length=5000)
+    bring: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(None, max_length=20)
 
 
 @router.patch("/{event_id}")
@@ -869,7 +871,8 @@ class ItemStatus(BaseModel):
 def set_item_status(event_id: int, item_id: int, body: ItemStatus, user: Me, db: DB):
     e = get_event(db, user, event_id, *MANAGE)
     item = get_or_404(db, RunItem, item_id, "item", event_id=e.id)
-    allowed = {"scheduled": ("live", "cancelled"), "live": ("done",)}
+    # People forget to press start, and tick the wrong line, so a tick can go straight on and come off again.
+    allowed = {"scheduled": ("live", "done", "cancelled"), "live": ("done",), "done": ("live",)}
     if body.status not in allowed.get(item.status, ()):
         raise conflict("illegal_change", f"This is {item.status}, so it can't become {body.status}.")
     was, item.status = item.status, body.status

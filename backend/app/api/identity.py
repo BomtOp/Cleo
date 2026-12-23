@@ -45,6 +45,9 @@ def _throttle(key: str, limit: int = 10, seconds: int = 300, count: bool = True)
         tries.append(time.monotonic())
 
 
+Colour = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
+
+
 class Login(BaseModel):
     email: EmailStr
     password: str = Field(max_length=200)
@@ -174,6 +177,39 @@ def save_profile(body: Profile, user: Me, db: DB):
     db.commit()
     db.refresh(user)
     return profile_out(user)
+
+
+class Look(BaseModel):
+    """An avatar, as choices from the drawing kit. Colours are checked, because they end up inside a drawing."""
+
+    skin: Colour
+    hair: Literal["curls", "bob", "short", "bun", "scarf", "puffs", "long", "spikes"]
+    hc: Colour
+    top: Colour
+    legs: Colour
+    glasses: bool = False
+    extra: Literal["", "cap", "flower", "headphones", "shades", "party", "bandana"] = ""
+
+
+@router.put("/me/look")
+def save_look(body: Look, user: Me, db: DB):
+    user.look = body.model_dump()
+    db.commit()
+    return {"look": user.look}
+
+
+@router.delete("/me/look")
+def forget_look(user: Me, db: DB):
+    user.look = None
+    db.commit()
+    return {"look": None}
+
+
+@router.get("/looks")
+def looks(user: Me, db: DB):
+    """Everyone who has changed their avatar. The rest are drawn from their id, so they don't need sending."""
+    return {u: look for u, look in db.execute(select(User.id, User.look).where(
+        User.institution_id == user.institution_id, User.look["skin"].is_not(None)))}
 
 
 @router.get("/skills")

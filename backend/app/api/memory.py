@@ -32,6 +32,7 @@ from ..models import (
     Task,
     TaskDependency,
 )
+from ..services.alerts import showing
 from .clubs import get_or_404
 
 router = APIRouter(tags=["memory"])
@@ -321,10 +322,11 @@ def public_event(slug: str, db: DB):
         raise not_found("event")
     going = db.scalar(select(func.count()).select_from(Registration).where(
         Registration.event_id == e.id, Registration.status == "confirmed"))
+    club = db.get(Club, e.club_id)
     return {
         "id": e.id, "name": e.name, "summary": e.summary, "status": e.status, "starts_at": e.starts_at, "ends_at": e.ends_at,
-        "club": db.get(Club, e.club_id).name, "seats_left": max(0, e.capacity - going), "registration_open": e.registration_open,
-        "schedule": [{"title": i.title, "speaker": i.speaker, "starts_at": i.starts_at, "status": i.status,
+        "club": club.name, "colour": club.colour, "poster": e.poster, "bring": e.bring, "alerts": showing(db, e), "going": going, "seats_left": max(0, e.capacity - going), "registration_open": e.registration_open,
+        "schedule": [{"id": i.id, "title": i.title, "ends_at": i.ends_at, "speaker": i.speaker, "starts_at": i.starts_at, "status": i.status,
                       "venue": db.get(Resource, i.resource_id).name if i.resource_id else None}
                      for i in db.scalars(select(RunItem).where(RunItem.event_id == e.id, RunItem.status != "cancelled").order_by(RunItem.starts_at))],
     }
