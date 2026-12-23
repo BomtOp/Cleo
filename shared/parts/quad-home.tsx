@@ -1,7 +1,7 @@
 'use client';
-import { away, type Candidates, type Choice, type Crew, first, gapTask, type Incident, type Overview, type Plan, quad, type RunItem, time, timeFull, worstIncident } from '@cleo/shared';
+import { away, type Candidates, type Choice, type Crew, first, gapTask, type Incident, type Overview, type Plan, quad, type QuadView, type RunItem, time, timeFull, worstIncident } from '@cleo/shared';
 import { useEffect, useMemo, useState } from 'react';
-import { QuadFrame, type View } from '@/components/quad-frame';
+import { QuadFrame } from '@/components/quad-frame';
 import { Acts, Big, Btn, Mark, More, None, Oops, P, Panel, Row, Rows, Stack, Tag, TextLink, Time, Why } from '@/components/ui';
 import { api, toast, useAct, useApi, useLive } from '@/lib/data';
 
@@ -29,9 +29,9 @@ export function QuadHome({ id }: { id: number }) {
   const q = useMemo(() => (ready ? quad(o.data!, plan.data!, crew.data!, items.data!, incident.data, can.data) : null), [ready, o.data, plan.data, crew.data, items.data, incident.data, can.data]);
   const none = !!plan.data && !plan.data.tasks.length;
   const choice = q?.choices.find((c) => c.key === picked);
-  const state: View['state'] = failed || (offline && !q) ? 'error' : !q ? 'load' : none ? 'empty' : offline ? 'error' : choice && q.mode === 'trouble' ? 'ask' : q.mode;
+  const state: QuadView['state'] = failed || (offline && !q) ? 'error' : !q ? 'load' : none ? 'empty' : offline ? 'error' : choice && q.mode === 'trouble' ? 'ask' : q.mode;
 
-  const view = useMemo<View>(() => ({ state, posts: q?.posts ?? [], gap: q?.gap ?? null, choices: manage ? q?.choices ?? [] : [], picked: choice?.person ? choice.key : null, asked: q?.asked }), [q, state, choice, manage]);
+  const view = useMemo<QuadView>(() => ({ state, posts: q?.posts ?? [], gap: q?.gap ?? null, choices: manage ? q?.choices ?? [] : [], picked: choice?.person ? choice.key : null, asked: q?.asked }), [q, state, choice, manage]);
   useEffect(() => { if (q && picked && !q.choices.some((c) => c.key === picked)) setPicked(null); }, [q, picked]);
 
   const best = q?.choices.find((c) => c.fit === 'yes');

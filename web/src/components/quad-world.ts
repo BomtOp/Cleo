@@ -3,13 +3,9 @@
  * React decides what to show; this class only draws it and reports who was dropped into the empty post.
  * It works on the DOM directly because it moves things on every frame.
  */
-import { ART, type Choice, CITY, CLEO, first, GHOST, INK, lookFor, mark, type Mood, PERSON, person, pixel, type Post, type Status, TOP, X } from '@cleo/shared';
+import { ART, type Choice, CITY, CLEO, first, GHOST, INK, lookFor, mark, type Mood, PERSON, person, pixel, type QuadView as View, type Status, TOP, X } from '@cleo/shared';
 import { clamp, drag, isCalm, project, rub, Spring } from '@/lib/spring';
 
-export type View = {
-  state: 'load' | 'empty' | 'error' | 'trouble' | 'ask' | 'waiting' | 'set';
-  posts: Post[]; gap: number | null; choices: Choice[]; picked: string | null; asked?: { id: number; name: string };
-};
 type Handlers = { pick: (key: string) => void; home: () => void };
 
 const LOOSE = 74; // how far a string sags when something it depends on is broken

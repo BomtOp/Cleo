@@ -19,6 +19,12 @@ export type Quad = {
   incidentId?: number; task?: Task; asked?: { id: number; name: string };
 };
 
+/** What the drawing of the quad needs to know. */
+export type QuadView = {
+  state: 'load' | 'empty' | 'error' | 'trouble' | 'ask' | 'waiting' | 'set';
+  posts: Post[]; gap: number | null; choices: Choice[]; picked: string | null; asked?: { id: number; name: string };
+};
+
 const DONE = ['completed', 'waived', 'cancelled'];
 const SOON = 180; // minutes ahead that a missing person counts as trouble
 
