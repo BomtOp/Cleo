@@ -3,7 +3,7 @@
 Times are relative to the moment of seeding, so the fest is always "happening right now" when a judge opens it.
 """
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -61,6 +61,31 @@ PEOPLE = [
 
 def email_for(name: str) -> str:
     return f"{name.split()[0].lower()}@demo.cleo"
+
+
+# What the campus sees about each club, and one piece of news for everyone.
+ABOUT = {
+    "Tech Club": ("Workshops, side projects and one big fest a year. Bring an idea or join someone else's. Beginners get a buddy for the first month.",
+                  "Tuesdays, 6 PM, Tech room", "Fest volunteers get lunch", "Turn up at the registration desk and we'll find you something to do."),
+    "Media Club": ("We film, photograph and edit what happens on campus. Borrow a camera on your first day; we'll teach you the rest.",
+                   "Wednesdays, 5 PM, Media room", "Fest photos go up tomorrow", "Want one taken down? Ask us and it's gone the same day."),
+    "Robotics Club": ("We design, build and occasionally rebuild robots. Mechanical, electrical and code people all needed.",
+                      "Fridays, 6 PM, Robotics lab", "Open bench this Friday", "Bring something broken. We'll try to fix it together."),
+}
+# name, tagline, colour, about, when they meet, president, other members, joining notice, news
+MORE_CLUBS = [
+    ("Dance Crew", "Every style, no auditions", "purple", "Hip hop, Bharatanatyam and whatever you grew up dancing to. We put on two shows a year and practise all the time.",
+     "Mondays and Thursdays, 7 PM, Student centre", "Aisha Kapoor", ["Rohan Pillai", "Esha Dutta", "Trisha Paul"],
+     "Dancers for the spring show", ("Spring show theme picked", "It's trains. Costumes from the back of your cupboard are welcome.")),
+    ("Music Society", "Loud on Fridays, quiet on Sundays", "yellow", "Bands, a choir and an open mic every month. We have a practice room, two guitars and a drum kit you can book.",
+     "Fridays, 8 PM, Practice room", "Mihir Desai", ["Nandini Rao", "Kabir Anand"], None, ("Open mic sign-ups are open", "Eight slots, two songs each. First time on stage? Go early in the list.")),
+    ("Literary Circle", "Books, debate and bad poetry", "pink", "A reading group, a debate team and a magazine that comes out when it's ready.",
+     "Sundays, 4 PM, Library lawn", "Leela Krishnan", ["Omkar Joshi", "Hina Shaikh"], "Writers and editors for the magazine", ("This month's book", "A short one, so there's no excuse. Copies are at the library desk.")),
+    ("Startup Cell", "From idea to first customer", "cyan", "Founders, builders and people who like talking to customers. We run a monthly pitch night and help you find a co-founder.",
+     "Thursdays, 6 PM, Seminar Hall", "Varun Malhotra", ["Jaya Nambiar", "Gautam Sethi"], None, ("Pitch night needs an audience", "Come and ask hard questions. Snacks for the best one.")),
+    ("Outdoor Club", "Trails, tents and early starts", "orange", "Weekend treks for every level, and a kit room with tents and sleeping bags to borrow.",
+     "Wednesdays, 7 PM, Main gate", "Ishaan Bhat", ["Kunal Mitra", "Sana Rizvi", "Pranav Hegde"], "Trek leads", ("Bring water on Sunday", "Two litres each. The stream on the ridge trail is dry.")),
+]
 
 
 class Builder:
@@ -325,6 +350,58 @@ class Builder:
                               link="/me", event_id=1, email_status="skipped"))
 
 
+    def campus(self):
+        """The rest of the campus. Works on an existing sample database too, so it only looks things up by name."""
+        def clock(days, hour):  # minutes from now to that hour in India
+            there = (self.t0 + timedelta(days=days)).astimezone(timezone(timedelta(hours=5, minutes=30)))
+            return (there.replace(hour=hour, minute=0) - self.t0).total_seconds() / 60
+
+        day, year = 1440, self.t0.year
+        self.users |= {u.name.split()[0]: u for u in self.db.scalars(select(User).where(User.institution_id == 1))}
+        clubs = {c.name: c for c in self.db.scalars(select(Club))}
+        for name, (about, meets, title, body) in ABOUT.items():
+            club = clubs[name]
+            club.about, club.meets = about, meets
+            head = self.db.scalar(select(ClubMembership.user_id).where(
+                ClubMembership.club_id == club.id, ClubMembership.role == "president").limit(1))
+            if head:
+                self.add(Announcement(club_id=club.id, author_id=head, title=title, body=body, is_public=True, created_at=self.at(-900 - 700 * club.id)))
+        secret = hash_password(PASSWORD)
+        made = {}
+        for n, (name, tagline, colour, about, meets, head, others, drive, (title, body)) in enumerate(MORE_CLUBS):
+            club = made[name] = self.add(Club(institution_id=1, name=name, tagline=tagline, colour=colour, about=about, meets=meets))
+            for i, who in enumerate([head, *others]):
+                u = self.users[who.split()[0]] = self.add(User(institution_id=1, name=who, email=email_for(who), password_hash=secret))
+                self.add(ClubMembership(club_id=club.id, user_id=u.id, role=("president", "lead")[i] if i < 2 else "member"))
+            c = self.add(Committee(club_id=club.id, label=f"{year}-{(year + 1) % 100}", starts_on=self.at(-150 * day).date()))
+            for role, who in (("President", head), ("Events lead", others[0])):
+                self.add(CommitteeRole(committee_id=c.id, title=role, user_id=self.users[who.split()[0]].id))
+            self.add(Announcement(club_id=club.id, author_id=self.users[head.split()[0]].id, title=title, body=body, is_public=True,
+                                  created_at=self.at(-1500 - 1100 * n)))
+            if drive:
+                self.add(RecruitmentDrive(club_id=club.id, title=drive, closes_at=self.at((8 + n) * day),
+                                          description="No experience needed.", questions=["What would you like to do with us?"]))
+        coming = (("Music Society", "Open Mic Night", "open-mic-night", (2, 19), 150, "Mihir", 120, "Eight acts, one microphone. Come to play or come to clap.", "Nikhil Sara Neha Divya"),
+                  ("Outdoor Club", "Ridge Trail Sunrise", "ridge-trail-sunrise", (4, 5), 240, "Ishaan", 25, "An easy five kilometres, back in time for breakfast.", "Sara Dev Pooja"),
+                  ("Startup Cell", "Pitch Night", "pitch-night", (7, 18), 120, "Varun", 80, "Six ideas, three minutes each, honest questions.", "Nikhil Yash"),
+                  ("Literary Circle", "The Big Debate", "the-big-debate", (11, 16), 120, "Leela", 150, "This house would ban group projects.", "Hina Tanvi Joel"))
+        for club, name, slug, at, length, lead, seats, about, going in coming:
+            start = clock(*at)
+            e = self.event(made[club].id, name, slug, "approved", start, start + length, lead, capacity=seats, summary=about)
+            teams = {}
+            first = self.task(e, teams, "Set up the space", "Logistics", start - 90, 60, "ready", "high", people=2)
+            self.link(self.task(e, teams, "Welcome people in", "Registration", start - 20, 60, "ready", people=1), first)
+            for who in going.split():
+                self.add(Registration(event_id=e.id, user_id=self.users[who].id, ticket_code=secrets.token_urlsafe(9)))
+        for club, name, slug, days, lead, about in (
+                ("Dance Crew", "Autumn Showcase", "autumn-showcase", -70, "Aisha", "Nine dances and one power cut."),
+                ("Music Society", "Freshers Jam", "freshers-jam", -110, "Mihir", "Anyone who could hold an instrument got a turn.")):
+            start = clock(days, 18)
+            e = self.event(made[club].id, name, slug, "closed", start, start + 150, lead, capacity=200, summary=about,
+                           registration_open=False)
+            self.log(e, "event", e, "closed", f"{name} is closed", start + 300, lead, "wrap_up")
+
+
 def build(db: Session) -> None:
     b = Builder(db)
     b.people()
@@ -333,6 +410,7 @@ def build(db: Session) -> None:
     b.past()
     b.others()
     b.club_life()
+    b.campus()
     # The runbook is made by the same code an organiser would use.
     from .api.memory import make_runbook
 
@@ -344,6 +422,9 @@ def seed_if_empty() -> None:
         db.execute(text("select pg_advisory_xact_lock(:k)"), {"k": LOCK})
         if db.scalar(select(func.count()).select_from(User)) == 0:
             build(db)
+        elif db.scalar(select(Club.id).where(Club.name == "Tech Club", Club.about == "")) and not db.scalar(
+                select(Club.id).where(Club.name == MORE_CLUBS[0][0])):
+            Builder(db).campus()  # sample data from an earlier version: add what's new, keep what's there
         db.commit()
 
 
