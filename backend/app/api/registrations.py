@@ -1,5 +1,6 @@
 """Tickets for people attending: capacity, waitlist and check-in at the door."""
 import secrets
+from io import BytesIO
 
 import segno
 from fastapi import APIRouter, Response
@@ -84,8 +85,10 @@ def my_tickets(user: Me, db: DB):
 def ticket_qr(code: str, user: Me, db: DB):
     if not db.scalar(select(Registration.id).where(Registration.ticket_code == code, Registration.user_id == user.id)):
         raise not_found("ticket")
-    svg = segno.make(code, error="m").svg_inline(scale=8, dark="#1B1830", light="#FFFFFF")
-    return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600"})
+    out = BytesIO()
+    # make_qr, not make: for short text segno picks a Micro QR, which most phone cameras can't read.
+    segno.make_qr(code, error="m").save(out, kind="svg", omitsize=True, xmldecl=False, dark="#1B1830", light="#FFFFFF")
+    return Response(out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600"})
 
 
 class Scan(BaseModel):

@@ -272,7 +272,9 @@ def test_handover_is_complete_before_power_moves(as_, db):
 def test_ticket_works_once(as_):
     zoya, priya = as_("zoya"), as_("priya")
     code = zoya("POST", "/events/1/register", 201)["code"]
-    assert b"<svg" in zoya("GET", f"/me/tickets/{code}/qr.svg").content
+    qr = zoya("GET", f"/me/tickets/{code}/qr.svg").text
+    assert 'xmlns="http://www.w3.org/2000/svg"' in qr  # browsers won't show it as an image without this
+    assert 'viewBox="0 0 29 29"' in qr  # a full QR with its quiet edge, not a Micro QR
     priya("POST", "/events/1/check-in", 200, json={"code": code})
     assert priya("POST", "/events/1/check-in", 409, json={"code": code})["code"] == "already_in"
 
