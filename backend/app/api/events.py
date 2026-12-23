@@ -29,8 +29,10 @@ from ..models import (
     EventTeam,
     Incident,
     Institution,
+    Payment,
     Registration,
     Resource,
+    Review,
     Runbook,
     RunItem,
     StateTransition,
@@ -40,7 +42,7 @@ from ..models import (
     User,
     Zone,
 )
-from ..services import bookings, crew, planning, recovery
+from ..services import bookings, crew, planning, recovery, tickets
 from ..services.notify import tell
 from .clubs import get_or_404, names
 
@@ -48,6 +50,11 @@ router = APIRouter(prefix="/events", tags=["events"])
 
 
 # ---- list, create, lifecycle
+
+def rating(db, *where) -> dict:
+    n, average = db.execute(select(func.count(), func.avg(Review.stars)).where(~Review.hidden, *where)).one()
+    return {"count": n, "average": round(float(average), 1) if n else None}
+
 
 def event_out(db, e: Event, user: User | None) -> dict:
     going = db.scalar(select(func.count()).select_from(Registration).where(
@@ -59,6 +66,7 @@ def event_out(db, e: Event, user: User | None) -> dict:
         "id": e.id, "name": e.name, "slug": e.slug, "summary": e.summary, "status": e.status, "starts_at": e.starts_at,
         "ends_at": e.ends_at, "capacity": e.capacity, "going": going, "registration_open": e.registration_open,
         "club": {"id": club.id, "name": club.name, "colour": club.colour}, "my_registration": mine, "poster": e.poster, "bring": e.bring,
+        "price": e.price, "seats_left": max(0, e.capacity - tickets.taken(db, e.id)), "ideas_open": e.ideas_open, "rating": rating(db, Review.event_id == e.id),
         "my_role": event_role(db, user, e),
     }
 
@@ -178,6 +186,7 @@ def event_detail(event_id: int, user: Me, db: DB):
 class EditEvent(BaseModel):
     summary: str | None = Field(None, max_length=1000)
     capacity: int | None = Field(None, ge=1, le=20000)
+    price: int | None = Field(None, ge=0, le=10_000)  # only for tickets taken from now on
     registration_open: bool | None = None
     lessons: str | None = Field(None, max_length=5000)
     bring: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(None, max_length=20)
@@ -190,9 +199,7 @@ def edit_event(event_id: int, body: EditEvent, user: Me, db: DB):
         setattr(e, k, v)
     db.flush()
     if body.capacity or body.registration_open:
-        from .registrations import promote
-
-        promote(db, e)
+        tickets.promote(db, e)
     db.commit()
     return event_out(db, e, user)
 
@@ -223,6 +230,8 @@ def change_event_status(event_id: int, body: Step, user: Me, db: DB):
             planning.change_status(db, e, t, "cancelled", actor_id=user.id, manager=True, reason=body.reason)
         for b in db.scalars(select(Booking).where(Booking.event_id == e.id, Booking.status.in_(("requested", "confirmed")))):
             bookings.cancel(db, b, actor_id=user.id)
+        for p in db.scalars(select(Payment).where(Payment.event_id == e.id, Payment.status.in_(("pending", "paid"))).with_for_update()):
+            tickets.undo(db, p, f"{e.name} was cancelled.", actor_id=user.id)
         guests = db.scalars(select(Registration.user_id).where(
             Registration.event_id == e.id, Registration.status != "cancelled"))
         tell(db, guests, f"{e.name} was cancelled", body.reason, link="/events", event_id=e.id)

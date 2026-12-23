@@ -5,41 +5,43 @@ from io import BytesIO
 import segno
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from ..core.db import now
 from ..core.errors import conflict, not_found
 from ..core.permissions import get_event
 from ..core.security import DB, Me
-from ..models import Event, Registration
-from ..services.notify import tell
+from ..models import Event, Registration, ShareLink
+from ..services import tickets
 from ..services.planning import lock_event
 
 router = APIRouter(tags=["registrations"])
 
 
-def _count(db, event_id: int) -> int:
-    return db.scalar(select(func.count()).select_from(Registration).where(
-        Registration.event_id == event_id, Registration.status == "confirmed"))
-
-
 @router.post("/events/{event_id}/register", status_code=201)
-def register(event_id: int, user: Me, db: DB):
+def register(event_id: int, user: Me, db: DB, by: str | None = None):
+    """`by` is the code in the shared link they came through, if any."""
     # The event row is locked, so the last seat goes to exactly one person.
     e = lock_event(db, get_event(db, user, event_id))
     if e.status not in ("approved", "live") or not e.registration_open:
         raise conflict("registration_closed", "Registration isn't open.")
     r = db.scalar(select(Registration).where(Registration.event_id == e.id, Registration.user_id == user.id))
+    tickets.release_late(db, e)
     if r and r.status != "cancelled":
-        return ticket_out(e, r)
-    status = "confirmed" if _count(db, e.id) < e.capacity else "waitlisted"
+        db.commit()
+        return ticket_out(db, e, r)
     if r:
-        r.status, r.created_at = status, now()  # coming back means joining at the end of the line
+        r.created_at = now()  # coming back means joining at the end of the line
     else:
-        r = Registration(event_id=e.id, user_id=user.id, status=status, ticket_code=secrets.token_urlsafe(9))
+        link = db.scalar(select(ShareLink).where(ShareLink.code == by, ShareLink.event_id == e.id, ShareLink.user_id != user.id)) if by else None
+        r = Registration(event_id=e.id, user_id=user.id, ticket_code=secrets.token_urlsafe(9), share_id=link and link.id)
+    if tickets.taken(db, e.id) < e.capacity:
+        tickets.give_seat(db, e, r)
+    else:
+        r.status = "waitlisted"
         db.add(r)
     db.commit()
-    return ticket_out(e, r)
+    return ticket_out(db, e, r)
 
 
 @router.delete("/events/{event_id}/register")
@@ -51,33 +53,25 @@ def cancel_registration(event_id: int, user: Me, db: DB):
         raise not_found("registration")
     if r.checked_in_at:
         raise conflict("already_in", "You've already checked in.")
+    if p := tickets.ticket_payment(db, r):
+        tickets.undo(db, p, "You gave up your seat.", actor_id=user.id)
     r.status = "cancelled"
     db.flush()
-    promote(db, e)
+    tickets.promote(db, e)
     db.commit()
     return {"ok": True}
 
 
-def promote(db, e: Event) -> None:
-    """Give freed seats to the longest-waiting people. Call with the event locked."""
-    free = e.capacity - _count(db, e.id)
-    if free <= 0 or not e.registration_open:
-        return
-    for r in db.scalars(select(Registration).where(
-            Registration.event_id == e.id, Registration.status == "waitlisted")
-            .order_by(Registration.created_at, Registration.id).limit(free)):
-        r.status = "confirmed"
-        tell(db, [r.user_id], f"You're in! A seat opened up at {e.name}", link="/me/tickets", event_id=e.id)
-
-
-def ticket_out(e: Event, r: Registration) -> dict:
+def ticket_out(db, e: Event, r: Registration) -> dict:
+    p = tickets.ticket_payment(db, r)
     return {"event": {"id": e.id, "name": e.name, "starts_at": e.starts_at}, "status": r.status,
-            "code": r.ticket_code if r.status == "confirmed" else None, "checked_in_at": r.checked_in_at}
+            "code": r.ticket_code if r.status == "confirmed" else None, "checked_in_at": r.checked_in_at,
+            "payment": {"id": p.id, "status": p.status, "amount": p.amount, "holds_until": p.holds_until} if p else None}
 
 
 @router.get("/me/tickets")
 def my_tickets(user: Me, db: DB):
-    return [ticket_out(e, r) for r, e in db.execute(select(Registration, Event).join(Event).where(
+    return [ticket_out(db, e, r) for r, e in db.execute(select(Registration, Event).join(Event).where(
         Registration.user_id == user.id, Registration.status != "cancelled").order_by(Event.starts_at))]
 
 

@@ -12,8 +12,8 @@ from .core.config import settings
 from .core.db import SessionLocal, now
 from .core.errors import AppError
 from .core.history import TASK_DONE, move
-from .models import Assignment, Event, Notification, Task, User
-from .services import crew, recovery
+from .models import Assignment, Event, Notification, Payment, Task, User
+from .services import crew, recovery, tickets
 from .services.notify import tell
 
 log = logging.getLogger("cleo.worker")
@@ -32,6 +32,15 @@ def expire_offers(db) -> int:
              "Ask someone else.", link=f"/events/{event_id}/crew", event_id=event_id)
         recovery.after_answer(db, a, actor_id=None)
     return len(rows)
+
+
+def free_unpaid_seats(db) -> int:
+    done = 0
+    late = select(Payment.event_id).where(Payment.status == "pending", Payment.holds_until < now())
+    for e in db.scalars(select(Event).where(Event.id.in_(late)).limit(20).with_for_update(skip_locked=True)).all():
+        done += tickets.release_late(db, e)
+        tickets.promote(db, e)
+    return done
 
 
 def spot_no_shows(db) -> int:
@@ -100,7 +109,7 @@ def send_email(to: str, n: Notification) -> None:
 
 
 def run_once() -> None:
-    for job in (expire_offers, spot_no_shows, escalate, deliver):
+    for job in (expire_offers, free_unpaid_seats, spot_no_shows, escalate, deliver):
         with SessionLocal() as db:
             try:
                 job(db)
