@@ -9,7 +9,7 @@ export { refresh, toast, useToast } from '@cleo/shared';
 
 /** The phone app talks to the same address as the website, which passes /api on to the backend. */
 const SITE = 'cleo.site';
-const usual = process.env.EXPO_PUBLIC_SITE_URL ?? (Platform.OS === 'web' ? '' : 'http://localhost:3000');
+const usual = process.env.EXPO_PUBLIC_SITE_URL || (Platform.OS === 'web' ? '' : 'http://localhost:3000');
 export const site = () => store.get(SITE) ?? usual;
 export const setSite = (url: string) => { store.set(SITE, url.trim().replace(/\/+$/, '') || null); return startOver(); };
 
