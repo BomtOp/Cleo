@@ -52,3 +52,28 @@ export function useBuzz(): { on: boolean; ask: () => void } | null {
   if (state === null || state === 'denied') return null;
   return { on: state === 'granted', ask: () => { Notification.requestPermission().then((p) => { setState(p); if (p === 'granted') return navigator.serviceWorker.register('/sw.js').then(() => toast("We'll buzz you")); }).catch(() => {}); } };
 }
+
+export const site = () => location.origin;
+/** Open another site, such as WhatsApp's own share page. */
+export const openOut = (url: string) => { window.open(url, '_blank', 'noopener,noreferrer'); };
+/** The device's own share sheet, where there is one. False means there isn't, so the button can hide. */
+export function useSheet() {
+  const [can, set] = useState(false);
+  useEffect(() => set('share' in navigator), []);
+  return can;
+}
+/** Hand a picture to the device's share sheet, which is the only way into an Instagram story. A computer saves it instead. The link goes to the clipboard, for the link sticker. */
+export async function sharePicture(path: string, name: string, link: string) {
+  navigator.clipboard?.writeText(link).catch(() => {});
+  const blob = await (await fetch(`/api${path}`)).blob();
+  const file = new File([blob], `${name}.jpg`, { type: 'image/jpeg' });
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast('Picture saved and link copied');
+}
+export async function shareText(text: string, url: string) { await navigator.share({ text, url }).catch(() => {}); }
+export async function copy(text: string, said: string) { try { await navigator.clipboard.writeText(text); toast(said); } catch { prompt('Copy this', text); } }

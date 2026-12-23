@@ -1,5 +1,5 @@
 'use client';
-import { type Alert, away, CLEO, date, first, type Look, type Mood, person, type PosterOf, posterArt, type Snap, type Stamp, timeFull } from '@cleo/shared';
+import { type Alert, away, CLEO, date, first, type Look, lookFor, type Mood, person, type PosterOf, posterArt, type Snap, type Stamp, timeFull } from '@cleo/shared';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { photoUrl, toast } from '@/lib/data';
@@ -73,15 +73,41 @@ export const BigSnap = ({ p }: { p: Snap }) => <img className="preview" src={pho
 
 /* ---- chat ---- */
 /** The conversation, kept scrolled to the newest message unless someone is reading back. */
-export function Talk({ last, children }: { last: number; children: ReactNode }) {
+export function Talk({ last, short, children }: { last: number; short?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const low = useRef(true);
   useEffect(() => { if (low.current) box.current?.scrollTo({ top: box.current.scrollHeight }); }, [last]);
-  return <div ref={box} className="talk" role="log" aria-label="Messages" tabIndex={0} onScroll={(e) => { const b = e.currentTarget; low.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; }}>{children}</div>;
+  return <div ref={box} className={`talk ${short ? 'short' : ''}`} role="log" aria-label="Messages" tabIndex={0} onScroll={(e) => { const b = e.currentTarget; low.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; }}>{children}</div>;
 }
 export const Bubble = ({ id, name, mine, at, loud, children }: { id: number; name: string; mine?: boolean; at: string; loud?: boolean; children: ReactNode }) => (
-  <div className={`bub ${mine ? 'me' : ''} ${loud ? 'loud' : ''}`}>{!mine && <Face id={id} />}<div><small>{mine ? 'You' : name}, {timeFull(at)}</small><div className="said">{children}</div></div></div>
+  <div className={`bub ${mine ? 'me' : ''} ${loud ? 'loud' : ''}`}>{!mine && (id ? <Face id={id} /> : <CleoFace />)}<div><small>{mine ? 'You' : name}, {timeFull(at)}</small><div className="said">{children}</div></div></div>
 );
+
+/** Cleo herself, for the things she says. */
+export const CleoFace = () => <span className="face" aria-hidden dangerouslySetInnerHTML={{ __html: person({ ...CLEO, board: 0 }) }} />;
+
+/* ---- stars, guests and ideas ---- */
+const STAR = 'M12 1.800l3.100 6.600 7.200.900-5.300 5 1.400 7.200L12 18l-6.400 3.500L7 14.300l-5.300-5 7.200-.900z';
+const OneStar = ({ on }: { on: boolean }) => <svg viewBox="0 0 24 24" className={on ? 'on' : ''} aria-hidden><path d={STAR} /></svg>;
+/** A row of five. With `pick` it's a question, without it's an answer. */
+export function Stars({ n, pick, big }: { n: number; pick?: (n: number) => void; big?: boolean }) {
+  if (!pick) return <span className={`stars ${big ? 'big-stars' : ''}`} role="img" aria-label={`${n} out of 5 stars`}>{[1, 2, 3, 4, 5].map((i) => <OneStar key={i} on={i <= Math.round(n)} />)}</span>;
+  return <div className="stars ask" role="radiogroup" aria-label="Stars">{[1, 2, 3, 4, 5].map((i) => <button key={i} type="button" role="radio" aria-checked={n === i} aria-label={i === 1 ? '1 star' : `${i} stars`} onClick={() => pick(i)}><OneStar on={i <= n} /></button>)}</div>;
+}
+/** A guest's photo, or a drawn person until there is one. */
+export const Portrait = ({ photo, name, id, big }: { photo: string; name: string; id: number; big?: boolean }) => <span className={`portrait ${big ? 'big-one' : ''}`}>
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  {photo ? <img src={photoUrl(photo, !big)} alt={name} /> : <span aria-hidden dangerouslySetInnerHTML={{ __html: person(lookFor(id + 5000)) }} />}</span>;
+/** The share buttons, side by side. */
+export const Sites = ({ children }: { children: ReactNode }) => <div className="sites">{children}</div>;
+/** Leaves Cleo, so it opens in its own tab. */
+export const OutLink = ({ href, children }: { href: string; children: ReactNode }) => <a className="link" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+/** Someone's suggestion as a sticky note. */
+export const IdeaCard = ({ text }: { text: string }) => <div className="idea"><p style={{ fontSize: text.length > 90 ? 26 : text.length > 45 ? 32 : 40 }}>{text}</p></div>;
+/** The next card, peeking out from under this one. */
+export const Pile = ({ more, children }: { more: boolean; children: ReactNode }) => <div className={more ? 'behind' : ''}>{children}</div>;
+/** How many swiped right, as a bar with the number in it. */
+export const Votes = ({ up, down }: { up: number; down: number }) => { const all = up + down; return <div className="votes" role="img" aria-label={`${up} for, ${down} against`}><i style={{ width: `${all ? (up / all) * 100 : 0}%` }} /><b>{up} yes</b><b>{down} no</b></div>; };
 
 /* ---- playful ---- */
 export const Stamps = ({ list }: { list: Stamp[] }) => <ul className="stamps">{list.map((s, i) => <li key={s.key} className={s.got ? 'got' : ''} style={{ '--tilt': `${[-6, 4, -3, 7, -5, 3][i % 6]}deg` } as React.CSSProperties}><i aria-hidden>{s.got ? '★' : i + 1}</i><b>{s.title}</b><small>{s.got ? 'Got it' : s.how}</small></li>)}</ul>;

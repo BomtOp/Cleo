@@ -1,8 +1,8 @@
 'use client';
-import { type ApiError, CLEO, eventLinks, type Look, type Mood, useLook } from '@cleo/shared';
+import { type ApiError, CLEO, eventMenu, type Look, type Mood, myLinks, useLook } from '@cleo/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import { api, ring, useEventHere, useLooks, useMe, useNews, useToast } from '@/lib/data';
 import { isCalm, setCalm } from '@/lib/spring';
 import { Btn, Face, Figure, Mark, Panel, Switch, Walker } from './ui';
@@ -41,7 +41,6 @@ function Bar({ event, club }: { event?: { id: number; name: string; my_role?: st
   const news = useNews(!!me, ring);
   const path = usePathname();
   useEffect(() => setOpen(''), [path]);
-  const links = event ? eventLinks(event) : [];
   return (
     <div className="bar">
       {event && <Link className="icon home-link" href="/campus" aria-label="Campus home"><Icon is="quad" /></Link>}
@@ -58,10 +57,9 @@ function Bar({ event, club }: { event?: { id: number; name: string; my_role?: st
         </>}
       </span>
       {open && <button aria-label="Close menu" onClick={() => setOpen('')} style={{ position: 'fixed', inset: 0, zIndex: 39, maxWidth: 'none' }} />}
-      {open === 'event' && <nav className="panel pop left" aria-label="This event">{links.map(([t, h]) => <Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{t}</Link>)}</nav>}
+      {open === 'event' && <nav className="panel pop left" aria-label="This event">{eventMenu(event!).map(([title, links]) => <Fragment key={title}><h3>{title}</h3>{links.map(([t, h]) => <Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{t}</Link>)}</Fragment>)}</nav>}
       {open === 'me' && me && <nav className="panel pop" aria-label="You">
-        <Link href="/me">{me.name}: shifts and profile</Link><Link href="/me/avatar">My avatar</Link><Link href="/me/tickets">My tickets</Link><Link href="/events">All events</Link><Link href="/clubs">All clubs</Link>
-        {me.campus_role !== 'student' && <Link href="/approvals">Approvals</Link>}
+        {myLinks(me.campus_role === 'student').map(([t, h]) => <Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{t}</Link>)}
         <LessMovement />
         <Link href="/signin" onClick={async (ev) => { ev.preventDefault(); await api.post('/auth/logout'); location.href = '/signin'; }}>Sign out</Link>
       </nav>}

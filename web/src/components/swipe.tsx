@@ -2,14 +2,20 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { drag, isCalm, project, Spring } from '@/lib/spring';
 
-/** Flick right for yes, left for no. If the answer doesn't go through, the card comes back. */
-export function Swipe({ answer, children }: { answer: (yes: boolean) => Promise<unknown>; children: ReactNode }) {
+/** Flick right for yes, left for no. If the answer doesn't go through, the card comes back. `yes` and `no` are stamped on it as it moves. */
+export function Swipe({ answer, yes, no, children }: { answer: (yes: boolean) => Promise<unknown>; yes?: string; no?: string; children: ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
+  const right = useRef<HTMLSpanElement>(null);
+  const left = useRef<HTMLSpanElement>(null);
   const latest = useRef(answer);
   latest.current = answer;
   useEffect(() => {
     const el = card.current!;
-    const spring = new Spring(0, (x) => { el.style.transform = `translateX(${x}px) rotate(${x / 60}deg)`; });
+    const spring = new Spring(0, (x) => {
+      el.style.transform = `translateX(${x}px) rotate(${x / 60}deg)`;
+      if (right.current) right.current.style.opacity = String(Math.min(1, Math.max(0, x / 90)));
+      if (left.current) left.current.style.opacity = String(Math.min(1, Math.max(0, -x / 90)));
+    });
     let from = 0;
     const stop = drag(el, {
       sideways: true, start: () => { from = spring.x; spring.hold(); },
@@ -23,5 +29,5 @@ export function Swipe({ answer, children }: { answer: (yes: boolean) => Promise<
     });
     return () => { stop(); spring.hold(); };
   }, []);
-  return <div ref={card} style={{ touchAction: 'pan-y', cursor: 'grab' }}>{children}</div>;
+  return <div ref={card} className="swipe" style={{ touchAction: 'pan-y', cursor: 'grab' }}>{children}{yes && <span ref={right} className="stamped yes" aria-hidden>{yes}</span>}{no && <span ref={left} className="stamped no" aria-hidden>{no}</span>}</div>;
 }
