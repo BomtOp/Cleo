@@ -1,5 +1,5 @@
 'use client';
-import { date, type EventOut, plural, ROLES, timeFull } from '@cleo/shared';
+import { type Asked, date, type EventOut, plural, ROLES, timeFull, when } from '@cleo/shared';
 import { useState } from 'react';
 import { PeopleSearch } from '../parts/people-search';
 import { Screen } from '@/components/screen';
@@ -10,13 +10,15 @@ type Waiting = { id: number; step: number; approver_role: string; event: EventOu
 
 export default function Approvals() {
   const me = useMe();
-  const read = useApi<Waiting[]>('/approvals');
+  const student = me.data?.campus_role === 'student';
+  const read = useApi<Waiting[]>(!!me.data && !student && '/approvals');
+  const asked = useApi<Asked[]>('/me/permissions');
   const mine = read.data?.filter((a) => a.my_turn) ?? [];
   const rest = read.data?.filter((a) => !a.my_turn) ?? [];
-  if (me.data?.campus_role === 'student') return <Screen title="Not yours to open"><Panel><Big>Faculty and the campus office approve events here. Your own event's approvals are on its team page.</Big><Acts><Btn go href="/events">See what's on</Btn></Acts></Panel></Screen>;
+  const total = mine.length + (asked.data?.length ?? 0);
   return (
-    <Screen title={mine.length ? `${plural(mine.length, 'event')} to decide` : 'Nothing to sign'} needs={[me, read]}>
-      <Stack>{mine.length ? mine.map((a, i) => <Decide key={a.id} a={a} go={!i} override={me.data!.campus_role === 'admin' && a.approver_role !== 'admin'} />) : <Panel><Big>New events land here when a club asks for approval.</Big></Panel>}</Stack>
+    <Screen title={total ? `${plural(total, 'thing')} to decide` : 'Nothing to sign'} needs={student ? [me, asked] : [me, read, asked]}>
+      <Stack>{asked.data?.map((p, i) => <Answer key={p.id} p={p} go={!i && !mine.length} />)}{mine.length ? mine.map((a, i) => <Decide key={a.id} a={a} go={!i} override={me.data!.campus_role === 'admin' && a.approver_role !== 'admin'} />) : !asked.data?.length && <Panel><Big>{student ? 'When a team needs your permission for something, it lands here.' : 'New events and requests land here when a club needs your yes.'}</Big></Panel>}</Stack>
       <Stack>{!!rest.length && <Panel title="With someone else"><Rows>{rest.map((a) => <Row key={a.id} title={a.event.name} detail={a.event.club.name} end={<Tag is="time">{ROLES[a.approver_role]}</Tag>} />)}</Rows></Panel>}{me.data?.campus_role === 'admin' && <CampusRoles />}</Stack>
     </Screen>
   );
@@ -32,6 +34,16 @@ function Decide({ a, go, override }: { a: Waiting; go: boolean; override: boolea
     {override && <P>This step belongs to {ROLES[a.approver_role].toLowerCase()}. Deciding for them needs a reason and goes on the record.</P>}
     <Field label={override ? 'Reason' : 'Note (needed if you send it back)'} area value={reason} set={setReason} maxLength={500} /><Oops>{error}</Oops>
     <Acts><Btn small busy={busy} disabled={!reason.trim()} onClick={() => send(false)}>Send back</Btn><Btn go={go} busy={busy} disabled={override && !reason.trim()} onClick={() => send(true)}>Approve it</Btn></Acts></Panel>;
+}
+
+/** One request from a team's permission board. */
+function Answer({ p, go }: { p: Asked; go: boolean }) {
+  const [reason, setReason] = useState('');
+  const { act, error, busy } = useAct();
+  const send = (yes: boolean) => act(() => api.post(`/permissions/${p.id}/decide`, { yes, reason }), yes ? 'You said yes. They know' : 'You said no. They know why');
+  return <Panel title={p.title}>{!!p.detail && <Big>{p.detail}</Big>}<P>For {p.holder} at {p.event.name}. {p.asked_by} asked{p.needed_by && `, and needs it by ${when(p.needed_by)}`}.</P>
+    <Field label="Note (needed if you say no)" area value={reason} set={setReason} maxLength={300} /><Oops>{error}</Oops>
+    <Acts><Btn small busy={busy} disabled={!reason.trim()} onClick={() => send(false)}>Say no</Btn><Btn go={go} busy={busy} onClick={() => send(true)}>Say yes</Btn></Acts></Panel>;
 }
 
 /** Only the campus office can make someone faculty. */
