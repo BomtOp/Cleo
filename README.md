@@ -61,7 +61,7 @@ On a phone, enter your computer's address (such as `http://192.168.1.5:3000`) un
 
 `render.yaml` describes one web service and one Postgres on Render's free plan: New, Blueprint, pick this repository. The website and backend run in one container, so there is one address and one thing to wake up. A free service sleeps after 15 quiet minutes and takes about a minute to wake; the free database expires after 30 days.
 
-For the Android app, set the repository variable `SITE_URL` to the live address and run the "Android app" workflow. The installable file is attached to the run.
+The "Android app" workflow builds the installable file and attaches it to the run. It uses the live address unless the repository variable `SITE_URL` names another.
 
 ## How it fits together
 

@@ -1,6 +1,6 @@
 name: Android app
-# Builds an installable file. Set the repository variable SITE_URL to the live address first;
-# without it the app asks for the address on the sign-in screen.
+# Builds an installable file that talks to the live site. The repository variable SITE_URL points it elsewhere,
+# and so does "Where is Cleo running?" on the sign-in screen.
 on:
   workflow_dispatch:
   push:
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       EXPO_NO_TELEMETRY: 1
-      EXPO_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+      EXPO_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://cleo-2t77.onrender.com' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
