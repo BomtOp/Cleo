@@ -25,6 +25,8 @@ Kavya is due at the AV desk and doesn't turn up.
 | Two organisers ask the same person | `ex_assignments_no_overlap`, the same idea for people |
 | The last seat | The event row is locked while seats are counted; the next person joins the waitlist |
 | Two links that together make a loop | The event is locked, then `cycle_if_added` looks for a path back |
+| Two people paying for the last T-shirt | The event is locked while stock is counted. An unpaid order holds one for ten minutes, then the worker lets it go |
+| Paying twice for one ticket | `uq_payments_one_per_ticket`: one live payment per ticket |
 | A double tap or a retry | The `Idempotency-Key` header: the second request gets the first one's answer |
 | Two people edit one task | A version number. The later save is told what happened |
 | An old recovery plan | `stale_reasons` |
@@ -55,6 +57,26 @@ The website holds one stream open (`/events/{id}/stream`). The phone asks `/even
 
 Crew chat asks for new messages every three seconds. A "check" is a message with buttons, and "Need a hand" tells the organisers. `services/alerts.py` sends one alert to everyone with a ticket or a shift. A new delay replaces the old one, so guests never see two. Moving a session on the programme sends the delay by itself. "Someone's hurt" opens a normal problem report, so it shows up in the live view and the replay.
 
+## Sharing
+
+`api/reach.py`. The first time someone shares, they get a short code, and their link ends in `?by=` that code. A visit counts once an hour per visitor, and a sign-up remembers which link it came from. When a link is pasted into a chat, the website's `/e/[slug]` page gives the title and a picture that `services/card.py` draws with the poster on it.
+
+## Reviews and suggestions
+
+Only someone who had a ticket can review, and only after the event. If the door scanned tickets, theirs must be one of them. People who ran the event can't rate it. Organisers can reply but can't hide a review; three reports hide it until the campus office has read it. In the suggestion box, guests see the ranking only after swiping, so the first favourites don't sway everyone else. Organisers mark an idea as happening, or not with a reason.
+
+## Ask Cleo
+
+`services/answers.py`. It gathers what the event has saved: answers organisers gave before, the programme, packing list, prices and speakers. Word matching picks the fact that fits. If none does, it says it doesn't know and offers to send the question to the organisers, whose answer is then there for everyone. With an API key set, Claude writes the answer from those same facts, and word matching stays as the fallback.
+
+## Permissions board
+
+`api/permits.py` puts campus approvals, borrowed rooms and kit, and any other request on one page, in three groups. The person asked gets it in their inbox and says yes, or no with a reason. Asking again after a no keeps the first answer on record.
+
+## Payments
+
+`api/payments.py` and `services/tickets.py`. Asking for a paid seat creates a payment and holds the seat for ten minutes. Paying confirms the ticket in the same transaction. If the time runs out, the worker frees the seat for the waitlist. A refund keeps its receipt. The step that would call a payment provider is the only practice part, and the page says so.
+
 ## Offline on the phone
 
 `mobile/src/lib/store.ts` keeps the last thing each screen loaded. Checking in, starting and finishing a job are queued with their own id. When the signal returns, `/sync` applies them in order. The id makes a repeat harmless, and a change that no longer fits goes to a person to sort out.
@@ -67,6 +89,7 @@ A file in `shared/screens` imports `@/components/ui` and `@/lib/data`. In the we
 
 - **Why not Firebase?** The hard parts are locks, constraints and undoing half-finished changes. Those need a real database transaction.
 - **Why is OR-Tools here?** Filling many jobs at once. Going one by one can use up the only sound engineer on a job anyone could do. `engine/staffing.py` solves them together.
-- **Is it AI?** Cleo's suggestions follow written rules, so the same situation gives the same answer and it can say why.
+- **Is it AI?** Only Ask Cleo can use a language model, and only with a key. Cleo's plans and recovery suggestions follow written rules, so the same situation gives the same answer and it can say why.
+- **Are the payments real?** No. A real one needs a merchant account and a signed callback from the provider, which would confirm the payment where the Pay button does now.
 - **What if the server stops halfway through a recovery?** The transaction rolls back and the event is as it was.
 - **What would break first at a larger size?** The worker runs inside the one server process, and each open website page holds a stream. Both would move to their own service.

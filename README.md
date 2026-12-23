@@ -19,6 +19,11 @@ Built for Dev Duel, Elan & nVision 2027, IIT Hyderabad.
 | **Planning** | Describe an event in a sentence and get a draft plan, tasks that wait on other tasks, critical path, approvals, budget, risks |
 | **Crew and kit** | Shifts, matching people to jobs with reasons, auto-staffing, swaps, room and equipment bookings, joint events between clubs |
 | **For guests** | A poster for every event (upload one, or Cleo draws it), swipe to pick, what to carry, a timetable that ticks itself off, live cheers, a stamp card, squads for people coming alone |
+| **Getting the word out** | Share a poster or an announcement to WhatsApp, X, LinkedIn, Telegram or a phone's share sheet. Everyone's link is their own, so organisers see who brought people in. Clubs and people can add their social handles |
+| **Hearing back** | A suggestion box you swipe through, with the favourites ranked for organisers; star ratings and reviews from people who came; Ask Cleo, which answers questions about the event and passes on the ones it can't |
+| **Speakers** | Chief guests and speakers with a photo, what they do, their part in the event, and links an organiser has checked |
+| **Permissions** | One board of who has said yes, who hasn't answered and who said no, with the reason |
+| **Paying** | Tickets and extras such as T-shirts and food, by UPI, card, net banking or wallet, with receipts, history, refunds and a list for the organisers. **Practice money only** |
 | **On the day** | Live command centre, problem reports, impact, recovery options, programme changes, crew chat with one-tap "all good?" checks, delay and emergency alerts to everyone, ticket scanning at the door, practice drills |
 | **Help** | Numbers to call, "someone's hurt" straight to every organiser, a complaint box that can be anonymous |
 | **Afterwards** | A photo album everyone adds to, how it felt, replay of every change, reports, runbooks to reuse, patterns across events, volunteer passports |
@@ -31,7 +36,8 @@ Pick a sample person on the sign-in screen, or use an address below with the pas
 |---|---|---|
 | Ananya, Tech Club president | `ananya@demo.cleo` | The live event; then Report, "Just practising", to set off a problem |
 | Kavya, volunteer | `kavya@demo.cleo` | Shifts and offers to say yes to |
-| Zoya, student | `zoya@demo.cleo` | Events and tickets |
+| Zoya, student | `zoya@demo.cleo` | Open Mic Night: buy a seat, ask Cleo something. The fest: swipe on ideas |
+| Prof. Menon, faculty | `prof.menon@demo.cleo` | Approvals and permission requests |
 
 All people, clubs and events in it are made up. The sample event is always set "now"; it starts over after four hours if nobody is using it, and that wipes anything visitors added.
 
@@ -58,7 +64,7 @@ npm run mobile                   # phone app, in a third; scan the code with Exp
 
 On a phone, enter your computer's address (such as `http://192.168.1.5:3000`) under "Where is Cleo running?" on the sign-in screen. `localhost` would mean the phone itself.
 
-`backend/.env.example` lists the settings. `cd backend && uv run python -m app.seed` puts the sample data back.
+`backend/.env.example` lists the settings. `ANTHROPIC_API_KEY` is optional and costs money per question; on Render, add it under the service's Environment. `cd backend && uv run python -m app.seed` puts the sample data back.
 
 **Checks:** `cd backend && uv run pytest` and `npm run check`.
 
@@ -99,17 +105,21 @@ The "Android app" workflow builds the installable file and attaches it to the ru
 ## Limits
 
 - Event drafts and recovery options come from written rules, not from a language model.
+- Ask Cleo matches words in the event's own details unless an Anthropic API key is set, so it misses unusual wording. It then offers to pass the question to an organiser.
 - Photos are kept in Postgres, shrunk to 1400 pixels, because the free host has no disk. The free database holds 1 GB, so a real campus would move them to file storage.
 - The helpline numbers are samples that don't connect, apart from 112.
-- No payments. The budget records money; it doesn't move it.
+- **Payments are practice.** No money moves, and Cleo never asks for a card number or a PIN. Taking real money needs a merchant account with a payment provider. The seat hold, receipt and refund around it are real code.
+- Cleo never posts for anyone. It opens the app with the words and link filled in. Instagram has no link for that, so it goes through the phone's share sheet or a saved picture.
 - The phone app checks for news every few seconds while open. Neither app can reach you when it's closed. The website can buzz you from a background tab if you allow it.
 - Emails need an SMTP server. Without one they are recorded as skipped.
 - Repeated wrong passwords are counted per server process, which is enough for one server.
 
 ## Built with
 
-Python 3.13, FastAPI, SQLAlchemy, Alembic, Postgres 16, OR-Tools, Pillow; TypeScript, React 19, Next.js 16, Expo 58, React Native. Every library and font is credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Python 3.13, FastAPI, SQLAlchemy, Alembic, Postgres 16, OR-Tools, Pillow, the Anthropic SDK (optional at run time); TypeScript, React 19, Next.js 16, Expo 58, React Native. Every library and font is credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## AI tools
 
-Claude (Anthropic), through Claude Code, was used throughout: research, design drawings, and most of the code, tests and documentation, directed by Rohit. Commits made with it say so. Cleo itself makes no AI calls while running.
+Claude (Anthropic), through Claude Code, was used throughout: research, design drawings, and most of the code, tests and documentation, directed by Rohit. Commits made with it say so. 
+
+While running, Cleo makes one kind of AI call, and only if `ANTHROPIC_API_KEY` is set: Ask Cleo sends the question and the event's guest-facing details to Claude Opus 5.6 for an answer. Who asked is not sent. Without a key, or if the call fails, the built-in word matching answers instead.

@@ -7,6 +7,7 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | Package | Version | Licence |
 |---|---|---|
 | [alembic](https://pypi.org/project/alembic/) | 1.20.1 | MIT |
+| [anthropic](https://pypi.org/project/anthropic/) | 2.25.0 | Apache 2.0 |
 | [email-validator](https://pypi.org/project/email-validator/) | 2.4.0 | Unlicense |
 | [fastapi](https://pypi.org/project/fastapi/) | 0.168.4 | MIT |
 | [httpx](https://pypi.org/project/httpx/) | 0.29.0 | BSD-3-Clause |
@@ -36,6 +37,7 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | [expo](https://www.npmjs.com/package/expo) | 58.1.5 | MIT |
 | [expo-camera](https://www.npmjs.com/package/expo-camera) | 58.0.15 | MIT |
 | [expo-constants](https://www.npmjs.com/package/expo-constants) | 58.0.16 | MIT |
+| [expo-file-system](https://www.npmjs.com/package/expo-file-system) | 58.0.18 | MIT |
 | [expo-font](https://www.npmjs.com/package/expo-font) | 58.0.12 | MIT |
 | [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) | 58.0.16 | MIT |
 | [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) | 58.0.10 | MIT |
@@ -43,6 +45,7 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | [expo-network](https://www.npmjs.com/package/expo-network) | 58.0.6 | MIT |
 | [expo-router](https://www.npmjs.com/package/expo-router) | 58.1.2 | MIT |
 | [expo-secure-store](https://www.npmjs.com/package/expo-secure-store) | 58.0.4 | MIT |
+| [expo-sharing](https://www.npmjs.com/package/expo-sharing) | 58.0.25 | MIT |
 | [expo-splash-screen](https://www.npmjs.com/package/expo-splash-screen) | 58.0.16 | MIT |
 | [expo-status-bar](https://www.npmjs.com/package/expo-status-bar) | 58.0.6 | MIT |
 | [next](https://www.npmjs.com/package/next) | 16.5.3 | MIT |
@@ -60,6 +63,8 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | [typescript](https://www.npmjs.com/package/typescript) | 5.9.3 | Apache-2.0 |
 
 ## Fonts
+
+Used in both apps, and in `backend/app/fonts` for the pictures that go with shared links.
 
 - [Bangers](https://fonts.google.com/specimen/Bangers), SIL Open Font License 1.1
 - [Figtree](https://fonts.google.com/specimen/Figtree), SIL Open Font License 1.1
