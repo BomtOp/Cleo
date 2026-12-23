@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from . import worker
-from .api import clubs, events, identity, memory, operations, registrations
+from .api import campus, clubs, events, identity, memory, operations, registrations
 from .core.config import settings
 from .core.db import SessionLocal
 from .core.errors import install
@@ -24,7 +24,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Cleo API", lifespan=lifespan)
 install(app)
-for module in (identity, clubs, registrations, operations, memory):
+for module in (identity, campus, clubs, registrations, operations, memory):
     app.include_router(module.router)
 for extra in (events.router, events.approvals_router, events.bookings_router):
     app.include_router(extra)

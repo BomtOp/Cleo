@@ -315,3 +315,26 @@ def test_reading_everything_works_for_every_role(as_):
     patterns = as_("ananya")("GET", "/clubs/1/patterns", 200)
     assert patterns["teams"][0]["team"] == "AV" and patterns["based_on"] == 12
     assert as_("ananya")("GET", "/clubs/1/search?q=projectors", 200)[0]["title"].lower().startswith("projector")
+
+
+def test_campus_home_is_for_everyone(as_):
+    zoya, ananya, menon = as_("zoya"), as_("ananya"), as_("prof.menon")
+    home = zoya("GET", "/campus", 200)
+    assert len(home["clubs"]) == 8 and all(c["president"] and c["meets"] for c in home["clubs"])
+    assert home["events"][0]["status"] == "live"
+    assert "Campus Photo Walk" not in {e["name"] for e in home["events"]}  # not approved yet
+    assert "Fest day!" not in {n["title"] for n in home["news"]}  # for members only
+    assert "Fest day!" in {n["title"] for n in ananya("GET", "/campus", 200)["news"]}
+    assert "Approve Campus Photo Walk" in {t["title"] for t in menon("GET", "/campus", 200)["todo"]}
+
+
+def test_a_club_can_be_asked_and_describes_itself(as_):
+    zoya, ananya = as_("zoya"), as_("ananya")
+    club = zoya("GET", "/clubs/1", 200)
+    assert "members" not in club and club["runs_it"][0]["name"] == "Ananya Rao"
+    zoya("POST", "/clubs/1/ask", 201, json={"question": "Can beginners come?"})
+    note = ananya("GET", "/notifications", 200)["items"][0]
+    assert "Can beginners come?" in note["body"] and "zoya@demo.cleo" in note["body"]
+    zoya("PATCH", "/clubs/1", 403, json={"tagline": "Mine now"})
+    ananya("PATCH", "/clubs/1", 200, json={"tagline": "We build", "about": "New words", "meets": "Mondays"})
+    assert zoya("GET", "/clubs/1", 200)["about"] == "New words"
