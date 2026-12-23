@@ -2,12 +2,12 @@
 import { rupees, when } from '@cleo/shared';
 import { useState } from 'react';
 import { Screen } from '@/components/screen';
-import { Acts, Btn, Field, Form, fromLocal, H2, Meter, More, None, Oops, Pair, Panel, Pick, Picks, Row, Rows, Small, Stack, Submit, Tag, TextBtn, Time, toLocal } from '@/components/ui';
+import { Acts, Big, Btn, Field, Form, fromLocal, H2, Meter, More, None, Oops, Pair, Panel, Pick, Picks, Row, Rows, Small, Stack, Submit, Tag, TextBtn, TextLink, Time, toLocal } from '@/components/ui';
 import { api, useAct, useApi, useEvent } from '@/lib/data';
 import { useId } from '@/lib/route';
 
 type Line = { id: number; kind: 'income' | 'expense'; label: string; planned: number; actual: number; contact: string | null };
-type Budget = { lines: Line[]; totals: Record<'planned_income' | 'actual_income' | 'planned_expense' | 'actual_expense', number>;
+type Budget = { tickets: number; lines: Line[]; totals: Record<'planned_income' | 'actual_income' | 'planned_expense' | 'actual_expense', number>;
   promises: { id: number; title: string; sponsor: string; due_at: string; done_at: string | null; late: boolean }[]; contacts: { id: number; name: string; kind: string }[] };
 const num = (s: string) => Math.round(Number(s.replace(/[,₹\s]/g, '')));
 
@@ -37,7 +37,7 @@ export default function Money() {
           <Oops>{error}</Oops>
           {manage && <More label="Add a promise"><AddPromise id={id} contacts={b?.contacts ?? []} /></More>}
         </Panel>
-        <Panel><Small>This keeps track of money. It doesn't take payments.</Small></Panel>
+        <Panel title="Tickets"><Big>{b?.tickets ? `${rupees(b.tickets)} from tickets and extras.` : 'No ticket money yet.'}</Big><Small>It's counted for you, on top of the lines here.</Small><TextLink href={`/events/${id}/payments`}>Tickets and payments</TextLink></Panel>
       </Stack>
     </Screen>
   );
