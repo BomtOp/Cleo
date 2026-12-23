@@ -1,0 +1,20 @@
+[project]
+name = "cleo-api"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "sqlalchemy>=2.1,<2.2",
+  "psycopg[binary]>=3.2",
+  "alembic",
+  "pydantic-settings",
+  "ortools",
+  "segno",
+]
+[dependency-groups]
+dev = ["pytest", "httpx"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
