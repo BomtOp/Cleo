@@ -1,0 +1,81 @@
+"""Who may do what. Everything is scoped to a club or an event; there is no global 'organiser'."""
+from sqlalchemy import exists, select
+from sqlalchemy.orm import Session
+
+from ..models import Assignment, Club, ClubMembership, Event, EventClub, EventMember, Task, User
+from .db import now
+from .errors import forbidden, not_found
+
+RANK = {None: 0, "member": 1, "lead": 2, "president": 3}
+
+
+def club_role(db: Session, user: User | None, club_id: int) -> str | None:
+    if user is None:
+        return None
+    return db.scalar(select(ClubMembership.role).where(
+        ClubMembership.club_id == club_id, ClubMembership.user_id == user.id, ClubMembership.status == "active"
+    ))
+
+
+def need_club(db: Session, user: User, club_id: int, at_least: str) -> Club:
+    club = db.get(Club, club_id)
+    if club is None or club.institution_id != user.institution_id:
+        raise not_found("club")
+    if user.campus_role != "admin" and RANK[club_role(db, user, club_id)] < RANK[at_least]:
+        raise forbidden(f"Only a {club.name} {at_least} can do that.")
+    return club
+
+
+def event_role(db: Session, user: User | None, event: Event) -> str:
+    """lead > organiser > faculty (looks, doesn't touch) > crew > guest"""
+    if user is None or user.institution_id != event.institution_id:
+        return "guest"
+    if user.campus_role == "admin":
+        return "lead"
+    member = db.get(EventMember, (event.id, user.id))
+    host_role = club_role(db, user, event.club_id)
+    if (member and member.role == "lead") or host_role == "president":
+        return "lead"
+    if member or host_role == "lead":
+        return "organiser"
+    partner_lead = db.scalar(select(exists().where(
+        EventClub.event_id == event.id, EventClub.status == "active", EventClub.can_edit,
+        ClubMembership.club_id == EventClub.club_id, ClubMembership.user_id == user.id,
+        ClubMembership.status == "active", ClubMembership.role.in_(("president", "lead")),
+    )))
+    if partner_lead:
+        return "organiser"
+    if user.campus_role == "faculty":
+        return "faculty"
+    on_crew = db.scalar(select(exists().where(
+        Assignment.task_id == Task.id, Task.event_id == event.id, Assignment.user_id == user.id,
+        Assignment.status.in_(("offered", "accepted", "active", "completed")),
+    )))
+    if on_crew:
+        return "crew"
+    in_club = db.scalar(select(exists().where(
+        EventClub.event_id == event.id, EventClub.status == "active", ClubMembership.club_id == EventClub.club_id,
+        ClubMembership.user_id == user.id, ClubMembership.status == "active",
+    )))
+    return "crew" if in_club else "guest"
+
+
+def get_event(db: Session, user: User | None, event_id: int, *roles: str) -> Event:
+    event = db.get(Event, event_id)
+    if event is None or (user and event.institution_id != user.institution_id):
+        raise not_found("event")
+    if roles and event_role(db, user, event) not in roles:
+        raise forbidden("Only this event's " + ("team" if len(roles) > 2 else "organisers") + " can do that.")
+    return event
+
+
+MANAGE = ("lead", "organiser")
+INSIDE = ("lead", "organiser", "faculty", "crew")
+
+
+def may_approve_recovery(db: Session, user: User, event: Event) -> bool:
+    role = event_role(db, user, event)
+    if role == "lead":
+        return True
+    member = db.get(EventMember, (event.id, user.id))
+    return bool(role == "organiser" and member and member.can_approve_until and member.can_approve_until > now())
