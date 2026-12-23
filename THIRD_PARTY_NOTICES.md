@@ -11,6 +11,7 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | [fastapi](https://pypi.org/project/fastapi/) | 0.168.4 | MIT |
 | [httpx](https://pypi.org/project/httpx/) | 0.29.0 | BSD-3-Clause |
 | [ortools](https://pypi.org/project/ortools/) | 9.15.6755 | Apache 2.0 |
+| [pillow](https://pypi.org/project/pillow/) | 13.0.0 | MIT-CMU |
 | [psycopg-binary](https://pypi.org/project/psycopg-binary/) | 3.3.11 | LGPL-3.0-only |
 | [psycopg](https://pypi.org/project/psycopg/) | 3.3.11 | LGPL-3.0-only |
 | [pydantic-settings](https://pypi.org/project/pydantic-settings/) | 2.16.4 | MIT |
@@ -36,6 +37,8 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | [expo-camera](https://www.npmjs.com/package/expo-camera) | 58.0.15 | MIT |
 | [expo-constants](https://www.npmjs.com/package/expo-constants) | 58.0.16 | MIT |
 | [expo-font](https://www.npmjs.com/package/expo-font) | 58.0.12 | MIT |
+| [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) | 58.0.16 | MIT |
+| [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) | 58.0.10 | MIT |
 | [expo-linking](https://www.npmjs.com/package/expo-linking) | 58.0.18 | MIT |
 | [expo-network](https://www.npmjs.com/package/expo-network) | 58.0.6 | MIT |
 | [expo-router](https://www.npmjs.com/package/expo-router) | 58.1.2 | MIT |
@@ -63,7 +66,7 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 
 ## Drawings
 
-Cleo, the crew, the tents and the icons were drawn for this project. No outside artwork is used.
+Cleo, the crew, the tents, the posters, the sample photos and the icons were drawn for this project. No outside artwork is used.
 
 ## Other tools
 

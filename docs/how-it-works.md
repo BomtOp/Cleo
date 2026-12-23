@@ -47,6 +47,14 @@ Each has a test in `backend/tests`, and several run two requests at the same tim
 
 The website holds one stream open (`/events/{id}/stream`). The phone asks `/events/{id}/pulse` every four seconds. Either one says "something changed", and the open screens fetch again.
 
+## Posters and photos
+
+`services/pictures.py`. The app shrinks a picture before sending it. The server opens it with Pillow, refuses anything that isn't a picture or is too large, turns it the right way up, and saves two JPEG sizes. Saving again drops the hidden details, such as where the photo was taken. Three reports hide a photo until an organiser looks.
+
+## Chat, alerts and complaints
+
+Crew chat asks for new messages every three seconds. A "check" is a message with buttons, and "Need a hand" tells the organisers. `services/alerts.py` sends one alert to everyone with a ticket or a shift. A new delay replaces the old one, so guests never see two. Moving a session on the programme sends the delay by itself. "Someone's hurt" opens a normal problem report, so it shows up in the live view and the replay.
+
 ## Offline on the phone
 
 `mobile/src/lib/store.ts` keeps the last thing each screen loaded. Checking in, starting and finishing a job are queued with their own id. When the signal returns, `/sync` applies them in order. The id makes a repeat harmless, and a change that no longer fits goes to a person to sort out.

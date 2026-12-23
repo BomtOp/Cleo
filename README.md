@@ -18,8 +18,10 @@ Built for Dev Duel, Elan & nVision 2027, IIT Hyderabad.
 | **Clubs** | Committees and roles, member tasks, recruitment with interview slots, club equipment, contacts, handover to the next committee |
 | **Planning** | Describe an event in a sentence and get a draft plan, tasks that wait on other tasks, critical path, approvals, budget, risks |
 | **Crew and kit** | Shifts, matching people to jobs with reasons, auto-staffing, swaps, room and equipment bookings, joint events between clubs |
-| **On the day** | Live command centre, problem reports, impact, recovery options, programme changes, ticket scanning at the door, practice drills |
-| **Afterwards** | Replay of every change, reports, runbooks to reuse, patterns across events, volunteer passports |
+| **For guests** | A poster for every event (upload one, or Cleo draws it), swipe to pick, what to carry, a timetable that ticks itself off, live cheers, a stamp card, squads for people coming alone |
+| **On the day** | Live command centre, problem reports, impact, recovery options, programme changes, crew chat with one-tap "all good?" checks, delay and emergency alerts to everyone, ticket scanning at the door, practice drills |
+| **Help** | Numbers to call, "someone's hurt" straight to every organiser, a complaint box that can be anonymous |
+| **Afterwards** | A photo album everyone adds to, how it felt, replay of every change, reports, runbooks to reuse, patterns across events, volunteer passports |
 
 ## Try it
 
@@ -91,19 +93,22 @@ The "Android app" workflow builds the installable file and attaches it to the ru
 - **People decide.** Working out options changes nothing. An organiser approves, the replacement is asked, and the problem closes only when they accept.
 - **An outdated plan is never applied.** Approval re-checks everything the option relied on, and draws up new options if anything moved.
 - **Double bookings are impossible in the database**, not only discouraged in the app: Postgres exclusion constraints cover rooms, equipment, volunteers and interviewers.
+- **The complaint box is closed to crew**, since a complaint may be about them. An anonymous one is stored without a name, so nobody can look it up later.
 - **No trust scores and no location tracking.** Matching gives its reasons in words.
 
 ## Limits
 
 - Event drafts and recovery options come from written rules, not from a language model.
+- Photos are kept in Postgres, shrunk to 1400 pixels, because the free host has no disk. The free database holds 1 GB, so a real campus would move them to file storage.
+- The helpline numbers are samples that don't connect, apart from 112.
 - No payments. The budget records money; it doesn't move it.
-- The phone app checks for news every few seconds while open. It has no push notifications.
+- The phone app checks for news every few seconds while open. Neither app can reach you when it's closed. The website can buzz you from a background tab if you allow it.
 - Emails need an SMTP server. Without one they are recorded as skipped.
 - Repeated wrong passwords are counted per server process, which is enough for one server.
 
 ## Built with
 
-Python 3.13, FastAPI, SQLAlchemy, Alembic, Postgres 16, OR-Tools; TypeScript, React 19, Next.js 16, Expo 58, React Native. Every library and font is credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Python 3.13, FastAPI, SQLAlchemy, Alembic, Postgres 16, OR-Tools, Pillow; TypeScript, React 19, Next.js 16, Expo 58, React Native. Every library and font is credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## AI tools
 
