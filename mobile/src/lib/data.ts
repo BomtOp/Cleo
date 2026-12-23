@@ -1,11 +1,11 @@
-import { type Api, ApiError, makeApi, makeHooks, newKey, type Plan, type Queued, refresh, type Shift, startOver, toast } from '@cleo/shared';
+import { type Api, ApiError, makeApi, makeHooks, makeKept, newKey, type Plan, type Queued, refresh, type Shift, startOver, toast } from '@cleo/shared';
 import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { AppState, Linking, Platform, Share } from 'react-native';
+import { AppState, Linking, Platform, Share, Vibration } from 'react-native';
 import { mutate } from 'swr';
 import { forgetReads, getToken, keep, setToken, store } from './store';
 
-export { refresh, toast, useToast } from '@cleo/shared';
+export { refresh, toast, useLook, useToast } from '@cleo/shared';
 
 /** The phone app talks to the same address as the website, which passes /api on to the backend. */
 const SITE = 'cleo.site';
@@ -75,7 +75,9 @@ export const api: Api = {
     }
   },
 };
-export const { useApi, useMe, useEvent, useClub, useLiveEvent, useEventHere, useAct } = makeHooks(api, keep);
+export const { useApi, useMe, useEvent, useClub, useLiveEvent, useEventHere, useAct, useNews, useLooks } = makeHooks(api, keep);
+export const useKept = makeKept(store);
+export const photoUrl = (key: string, small = false) => `${site()}/api/photos/${key}.jpg${small ? '?small=true' : ''}`;
 
 /** Signing in gives a token, kept in the phone's keychain. The last person's data goes first. */
 export async function signIn(path: string, body?: unknown) {
@@ -123,3 +125,10 @@ export async function share(path: string, said: string) {
 /** Phones print badly, so this opens the website's version. */
 export const printPage = () => { Linking.openURL(`${site()}/me/passport`).catch(() => toast("Can't open the website")); };
 export const reload = (path: string) => { setToken(null); clear().then(startOver); router.replace(path as Href); };
+/** A message came in while the app is open. */
+export function ring(n: { title: string; link: string }) {
+  if (Platform.OS !== 'web') Vibration.vibrate(n.title.startsWith('Emergency') ? [0, 400, 150, 400] : 60);
+  toast(n.title, n.link ? () => router.push(n.link as Href) : undefined, 'Open');
+}
+/** Messages show inside the app while it's open. There's no push when it's closed, so there's nothing to ask for. */
+export const useBuzz = (): { on: boolean; ask: () => void } | null => null;

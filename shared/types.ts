@@ -6,7 +6,8 @@ export type Me = {
 };
 export type EventOut = {
   id: number; name: string; slug: string; summary: string; status: string; starts_at: string; ends_at: string; capacity: number;
-  going: number; registration_open: boolean; club: { id: number; name: string }; my_registration: string | null; my_role: Role;
+  going: number; registration_open: boolean; club: { id: number; name: string; colour: string }; my_registration: string | null; my_role: Role;
+  poster: string; bring: string[];
 };
 export type EventDetail = EventOut & {
   lessons?: string; can_approve_recovery?: boolean;
@@ -113,3 +114,27 @@ export type Passport = {
 export type TaskOpen = Task & { why_not: string | null };
 /** Where someone is at a chosen moment, for the crew picture. */
 export type CrewSpot = { id: number; name: string; where: 'work' | 'free'; note?: string };
+/** What a poster needs. `poster` is the key of an uploaded picture, or empty for a drawn one. */
+export type PosterOf = { name: string; poster: string; colour: string; starts_at: string; status: string };
+export type Alert = { id: number; kind: 'delay' | 'emergency' | 'news'; title: string; body: string; created_at: string };
+export type PublicEvent = PosterOf & {
+  id: number; summary: string; ends_at: string; club: string; seats_left: number; going: number; registration_open: boolean; bring: string[]; alerts: Alert[];
+  schedule: { id: number; title: string; speaker: string; starts_at: string; ends_at: string; status: string; venue: string | null }[];
+};
+export type Snap = {
+  id: number; key: string; caption: string; width: number; height: number; by: string; user_id: number; mine: boolean; created_at: string;
+  loves: number; loved: boolean; reported: boolean; hidden?: boolean; reports?: number;
+};
+export type Album = { can_add: boolean; can_manage: boolean; photos: Snap[] };
+export type Message = {
+  id: number; text: string; is_check: boolean; created_at: string; mine: boolean; user: { id: number; name: string; organiser: boolean };
+  answers: { id: number; name: string; ok: boolean }[];
+};
+export type Line = { id: number; label: string; phone: string; campus: boolean };
+export type Complaint = { id: number; about: string; text: string; status: 'new' | 'looking' | 'sorted'; reply: string; created_at: string; by: string | null };
+export type HelpDesk = { lines: Line[]; can_manage: boolean; mine: Complaint[]; inbox: Complaint[] | null };
+export type Stamp = { key: string; title: string; how: string; got: boolean };
+export type Fun = {
+  stamps: Stamp[]; cheers: Record<string, { total: number; mine: number }>; vibe: { vibe: string; note: string } | null; vibes: Record<string, number>; notes: string[];
+};
+export type Squad = { id: number; name: string; meet: string; size: number; count: number; mine: boolean; people: { id: number; name: string }[] };

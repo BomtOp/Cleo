@@ -20,6 +20,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY backend ./
 COPY --from=web /src/web/.next/standalone /app/site
 COPY --from=web /src/web/.next/static /app/site/web/.next/static
+COPY --from=web /src/web/public /app/site/web/public
 COPY deploy/start.sh /app/start.sh
 ENV PATH=/app/backend/.venv/bin:$PATH PYTHONUNBUFFERED=1 NODE_ENV=production PORT=3000
 EXPOSE 3000

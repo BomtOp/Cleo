@@ -6,3 +6,5 @@ export * from './types';
 export * from './words';
 export * from './client';
 export * from './scene';
+export * from './poster';
+export * from './links';
