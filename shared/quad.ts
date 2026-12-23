@@ -4,7 +4,7 @@
  */
 import type { Status } from './figures';
 import type { Candidates, Crew, Incident, Overview, Plan, RunItem, Task } from './types';
-import { first, minutes, plural, status, time } from './words';
+import { first, minutes, plural, status, time, when } from './words';
 
 export type Art = 'lights' | 'desk' | 'stage' | 'gate' | 'tent';
 export type Post = { key: string; name: string; art: Art; status: Status; tip: string; people: { id: number; name: string }[] };
@@ -136,6 +136,12 @@ export function quad(o: Overview, plan: Plan, crew: Crew, items: RunItem[], inci
   };
   let mode: Quad['mode'] = 'set';
   let [headline, say] = resting[o.event.status] ?? resting.live;
+  // Early on, "everyone's in place" would be true only because nobody is needed yet.
+  const unfilled = open.reduce((n, t) => n + Math.max(0, t.people_needed - t.people_yes), 0);
+  if (['approved', 'live'].includes(o.event.status) && unfilled && !posts.some((p) => p.status === 'ok')) {
+    const next = open.filter((t) => t.people_yes < t.people_needed).sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at))[0];
+    [headline, say] = [`${plural(unfilled, 'spot')} to fill`, `Nothing is urgent yet. “${next.title}” comes first, ${when(next.starts_at)}.`];
+  }
   if (origin || incident) {
     mode = waiting ? 'waiting' : 'trouble';
     headline = waiting ? (asked ? `Waiting for ${first(asked.name)}` : 'Fix under way') : incident ? heads[incident.kind] ?? heads.other : `${team} needs someone`;
