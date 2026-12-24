@@ -22,6 +22,12 @@ export function Dock() {
   const { data: me } = useMe();
   useLooks(!!me);
   const unread = useNews(!!me, ring)?.unread ?? 0;
+  const { push } = useRouter();
+  useEffect(() => {
+    const jump = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); push('/search'); } };
+    addEventListener('keydown', jump);
+    return () => removeEventListener('keydown', jump);
+  }, [push]);
   return (
     <nav className="dock" aria-label="Main">
       {TABS.map(([name, icon, href], i) => (

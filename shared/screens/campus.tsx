@@ -20,7 +20,7 @@ export default function CampusHome() {
     <Screen title={me.data ? `Hi, ${first(me.data.name)}` : ''} needs={[me, read]}
       scene={<Crowd people={faces.map((x) => ({ id: x.president!.id, name: x.name, note: first(x.president!.name) }))} />}>
       {c && <>
-        <JudgeTour liveEventId={on[0]?.id ?? c.events[0]?.id} />
+        <JudgeTour event={on[0]} />
         {(mine || !!c.todo.length) && <Stack>
           {mine && <Panel title="Your event is on now"><Big>{mine.name}</Big><Acts>{mine.my_role === 'crew' && <Btn small href="/me">My shift</Btn>}<Btn go href={`/events/${mine.id}`}>Open event</Btn></Acts></Panel>}
           {!!c.todo.length && <Panel title="Waiting for you"><Rows>{c.todo.map((t, i) => <Row key={i} title={t.title} detail={`${t.detail}${t.at ? `, ${when(t.at)}` : ''}`} end={<TextLink href={t.link}>{t.action}</TextLink>} />)}</Rows></Panel>}
@@ -30,6 +30,7 @@ export default function CampusHome() {
           <Row title={<NameLink href="/clubs">Join a club</NameLink>} detail={`${c.clubs.filter((x) => x.recruiting).length} taking new people`} end={<TextLink href="/clubs">Clubs</TextLink>} />
           <Row title={<NameLink href="/me/tickets">Show my ticket</NameLink>} detail="Your QR for the door" end={<TextLink href="/me/tickets">Tickets</TextLink>} />
           {me.data?.campus_role === 'student' ? <Row title={<NameLink href="/me">Help out at an event</NameLink>} detail="Shifts you've been asked to do" end={<TextLink href="/me">Shifts</TextLink>} /> : <Row title={<NameLink href="/approvals">Approve events</NameLink>} detail="Plans and permissions waiting for you" end={<TextLink href="/approvals">Approvals</TextLink>} />}
+          <Row title={<NameLink href="/search">Look something up</NameLink>} detail="Clubs, events and speakers" end={<TextLink href="/search">Search</TextLink>} />
           {leads && <Row title={<NameLink href="/events/new">Plan an event</NameLink>} detail="Describe it in a sentence and get a first plan" end={<TextLink href="/events/new">Plan</TextLink>} />}
         </Rows></Panel>
         {!!c.events.length && <Rail label="What's on">{c.events.slice(0, 8).map((e) => <Poster key={e.id} e={{ ...e, colour: e.club.colour }} href={`/events/${e.id}`} />)}</Rail>}

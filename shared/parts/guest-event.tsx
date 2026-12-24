@@ -1,8 +1,9 @@
 'use client';
 import { type Alert, away, date, type Fun, plural, type PublicEvent, rupees, type TaskOpen, type Ticket, time, timeFull } from '@cleo/shared';
+import { useState } from 'react';
 import { Alarms, CheerBtn, Logo, Logos, OutLink, Poster, Stamps, Stars } from '@/components/fun';
 import { Screen } from '@/components/screen';
-import { Acts, B, Big, Br, Btn, Good, Links, None, Oops, P, Panel, Row, Rows, Small, Stack, TextBtn, TextLink, Time } from '@/components/ui';
+import { Acts, B, Big, Br, Btn, Flex, Good, Links, None, Oops, P, Panel, Row, Rows, Small, Stack, Tag, TextBtn, TextLink, Time } from '@/components/ui';
 import { api, toast, useAct, useApi, useMe } from '@/lib/data';
 import { useGo } from '@/lib/route';
 import { AskCleo } from './ask-cleo';
@@ -60,7 +61,7 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
           {id && p.ideas_open && <Panel title="Swipe to decide"><Big>What should happen here? Swipe on ideas and add your own.</Big><Acts><Btn href={`/events/${id}/ideas`}>Open the box</Btn></Acts></Panel>}
           {!!p.speakers.length && <Panel title="Who's coming"><SpeakerRows list={p.speakers} /></Panel>}
           {!!thanks?.length && <Panel title="Thanks to"><Logos>{thanks.map((t) => <Logo key={t.id} photo={t.logo} name={t.name} />)}</Logos>{thanks.some((t) => t.link) && <Links>{thanks.filter((t) => t.link).map((t) => <OutLink key={t.id} href={t.link}>{t.name}</OutLink>)}</Links>}</Panel>}
-          <Panel title="What's happening">{p.schedule.length ? <Timetable list={p.schedule} /> : <None>{p.status === 'closed' ? 'No programme was kept for this one.' : "The programme isn't out yet."}</None>}</Panel>
+          <Panel title="What's happening">{p.schedule.length ? id ? <Picked id={id} list={p.schedule} /> : <Timetable list={p.schedule} /> : <None>{p.status === 'closed' ? 'No programme was kept for this one.' : "The programme isn't out yet."}</None>}</Panel>
           {!over && !id && <Panel title="Ask Cleo"><AskCleo slug={slug} name={p.name} /></Panel>}
           {!over && id && <Panel title="Got a question?"><P>Food, dress code, how to get there. Cleo answers straight away.</P><Acts><Btn href={`/events/${id}/ask`}>Ask Cleo</Btn></Acts></Panel>}
           {id && !over && <Shop id={id} quiet />}
@@ -73,6 +74,21 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
       </>}
     </Screen>
   );
+}
+
+/** The timetable, where people can save the parts they don't want to miss. */
+function Picked({ id, list }: { id: number; list: PublicEvent['schedule'] }) {
+  const saved = useApi<{ bookmarked_ids: number[] }>(`/events/${id}/my-schedule`);
+  const { act, error } = useAct();
+  const [only, setOnly] = useState(false);
+  const mine = saved.data?.bookmarked_ids ?? [];
+  const shown = only ? list.filter((i) => mine.includes(i.id)) : list;
+  return <>
+    <Timetable list={shown.length ? shown : list} end={(i) => <Flex>{i.status === 'live' && <Tag is="ok">On now</Tag>}
+      {i.status !== 'done' && <TextBtn onClick={() => act(() => api.post<{ bookmarked: boolean }>(`/events/${id}/schedule/${i.id}/bookmark`), (r) => (r.bookmarked ? `${i.title} is saved` : `${i.title} is off your list`))}>{mine.includes(i.id) ? 'Saved' : 'Save'}</TextBtn>}</Flex>} detail={(i) => [i.speaker, i.venue].filter(Boolean).join(', ')} />
+    <Oops>{error}</Oops>
+    {!!mine.length && <TextBtn onClick={() => setOnly(!only)}>{only ? 'Show everything' : `Show only my ${mine.length}`}</TextBtn>}
+  </>;
 }
 
 /** Small jobs anyone suitable can pick up without being asked. */

@@ -41,12 +41,6 @@
   --time-fade: 200ms;
   --time-swap: 250ms;
 }
-[data-reduced-motion="true"] *, [data-reduced-motion="true"] *::before, [data-reduced-motion="true"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
-}
 @media (min-width: 1000px) {
   :root {
     --text-hero: 72px;

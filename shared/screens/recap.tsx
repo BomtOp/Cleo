@@ -34,7 +34,7 @@ export default function EventRecap() {
   };
 
   return (
-    <Screen title="Event Recap" event={event.data} needs={[event, read]}>
+    <Screen title="Recap" event={event.data} needs={[event, read]}>
       <Stack>
         <Panel title={`Your ${d?.event.name ?? 'event'} wrapped`}>
           <Big>{d?.me.name}, here is your highlight reel.</Big>
@@ -47,7 +47,7 @@ export default function EventRecap() {
             ]} />
           )}
           <Acts>
-            <Btn go onClick={shareSummary}>Copy recap card</Btn>
+            <Btn go onClick={shareSummary}>Copy my recap</Btn>
             <Btn small href={`/events/${id}/album`}>Open album</Btn>
           </Acts>
         </Panel>

@@ -17,15 +17,15 @@ export function eventSections({ id, my_role, runs = [] }: Spot): Section[] {
   if (!my_role || my_role === 'guest') return [
     { name: 'Event', pages: [to('Event')] },
     { name: 'Questions', pages: [to('Ask Cleo', 'ask'), to('Live Q&A', 'qa')] },
-    { name: 'Join in', pages: [to('Ideas', 'ideas'), to('Squads', 'squads'), to('Photos', 'album'), to('Memory wall', 'wall'), to('Reviews', 'reviews')] },
+    { name: 'Join in', pages: [to('Ideas', 'ideas'), to('Squads', 'squads'), to('Photos', 'album'), to('Memory wall', 'wall'), to('Reviews', 'reviews'), to('Recap', 'recap')] },
     { name: 'Help', pages: [to('Help', 'help')] },
   ];
   const office = lead || faculty;
   const may = (area: string) => lead || runs.includes(area);
   return [
-    { name: 'Overview', pages: [to('Overview'), ...(office ? [to('Dashboard', 'desk')] : [])] },
+    { name: 'Overview', pages: [to('Overview'), ...(office ? [to('Dashboard', 'desk')] : []), ...(lead ? [to('Mission control', 'mission')] : [])] },
     { name: 'Plan', pages: [to('Tasks', 'plan'), to('Programme', 'schedule'), to('Calendar', 'calendar'), to('Rooms and kit', 'resources'), to('Permissions', 'permissions'), ...(office ? [to('Risks', 'risks')] : [])] },
-    { name: 'Crew', pages: [to('Shifts', 'crew'), to('Committee', 'committee'), to('Chat', 'chat'), ...(office ? [to('Team and approval', 'team')] : [])] },
+    { name: 'Crew', pages: [to('Shifts', 'crew'), to('Committee', 'committee'), to('Chat', 'chat'), to('Radio', 'radio'), ...(office ? [to('Team and approval', 'team')] : [])] },
     { name: 'Live', pages: [to('Problems', 'incidents'), to('Report a problem', 'report'), ...(lead ? [to('Announce', 'alerts')] : []), ...(faculty ? [] : [to('Check-in', 'door')]), to('Live Q&A', 'qa'), to('Map', 'map')] },
     { name: 'Guests', pages: [to('Event page', 'page'), to('Speakers', 'speakers'), ...(may('guests') ? [to('Hospitality', 'hospitality')] : []), lead ? to('Questions', 'questions') : to('Ask Cleo', 'ask'), to('Ideas', 'ideas'), to('Help desk', 'help')] },
     { name: 'Money', pages: [...(office || may('money') ? [to('Budget', 'money')] : []), to('Bills', 'expenses'), ...(office || may('sponsors') ? [to('Sponsors', 'sponsors')] : []), ...(office ? [to('Sales', 'payments')] : [])] },

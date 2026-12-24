@@ -1,5 +1,5 @@
 'use client';
-import { useEffect } from 'react';
+import { plural } from '@cleo/shared';
 import { Screen } from '@/components/screen';
 import { Acts, Big, Btn, None, Nums, Panel, Row, Rows, Small, Stack, Tag, TextLink } from '@/components/ui';
 import { useApi, useEvent } from '@/lib/data';
@@ -7,7 +7,7 @@ import { useId } from '@/lib/route';
 
 type MissionData = {
   event: { id: number; name: string; status: string; capacity: number };
-  door: { confirmed: number; checked_in: number; pct: number };
+  door: { confirmed: number; checked_in: number; walk_ins: number; pct: number };
   tasks: { done: number; active: number; blocked: number; open: number };
   incidents: { id: number; title: string; kind: string; status: string }[];
   alerts: { active: number; unacked_receipts: number };
@@ -18,35 +18,29 @@ type MissionData = {
 export default function MissionControl() {
   const id = useId();
   const event = useEvent(id);
-  const read = useApi<MissionData>(`/events/${id}/mission-control`);
-
-  useEffect(() => {
-    const t = setInterval(() => { read.mutate(); }, 5000);
-    return () => clearInterval(t);
-  }, [id]);
+  const read = useApi<MissionData>(`/events/${id}/mission-control`, 5000);
 
   const d = read.data;
   return (
-    <Screen title="Mission Control" event={event.data} needs={[event, read]}>
+    <Screen title="Mission control" event={event.data} needs={[event, read]}>
       <Stack>
-        <Panel title="Live pulse (auto-refreshes every 5s)">
+        <Panel title="Right now">
           {d && (
             <Nums items={[
               [`${d.door.checked_in}/${d.door.confirmed}`, `Checked in (${d.door.pct}%)`],
-              [d.tasks.done, 'Posts done'],
+              [d.tasks.done, 'Tasks done'],
               [d.tasks.blocked, 'Blocked'],
               [d.radio.in_call, 'In radio call'],
             ]} />
           )}
-          <Acts>
-            <Btn go href={`/events/${id}/radio`}>Team Radio ({d?.radio.online ?? 0} online)</Btn>
-            <Btn small href={`/events/${id}/door`}>Door scanner</Btn>
-            <Btn small href={`/events/${id}/alerts`}>Broadcasts</Btn>
-            <Btn small href={`/events/${id}/qa`}>Live Q&amp;A</Btn>
-          </Acts>
+          <Rows>
+            {([['Radio', 'radio', `${d?.radio.online ?? 0} listening`], ['Check-in', 'door', plural(d?.door.walk_ins ?? 0, 'walk-in')], ['Announce', 'alerts', 'Tell everyone, or one group'], ['Live Q&A', 'qa', 'Questions and polls']] as const).map(([name, page, detail]) => (
+              <Row key={page} title={name} detail={detail} end={<TextLink href={`/events/${id}/${page}`}>Open</TextLink>} />
+            ))}
+          </Rows>
         </Panel>
 
-        <Panel title="Open incidents">
+        <Panel title="Problems">
           {d?.incidents.length ? (
             <Rows>
               {d.incidents.map((inc) => (
@@ -58,24 +52,24 @@ export default function MissionControl() {
                 />
               ))}
             </Rows>
-          ) : <None>All clear — no open incidents right now.</None>}
+          ) : <None>Nothing is wrong right now.</None>}
         </Panel>
       </Stack>
 
       <Stack>
-        <Panel title="Alerts & read receipts">
-          <Big>{d?.alerts.active ? `${d.alerts.active} active alert${d.alerts.active === 1 ? '' : 's'}` : 'Calm — no active alerts'}</Big>
-          <Small>{d?.alerts.unacked_receipts ? `${d.alerts.unacked_receipts} people haven't confirmed yet.` : 'Everyone who needed to confirm has done so.'}</Small>
-          <Acts><Btn small href={`/events/${id}/alerts`}>Manage alerts &amp; ping</Btn></Acts>
+        <Panel title="Alerts">
+          <Big>{d?.alerts.active ? `${d.alerts.active} active alert${d.alerts.active === 1 ? '' : 's'}` : 'No active alerts'}</Big>
+          <Small>{d?.alerts.unacked_receipts ? `${plural(d.alerts.unacked_receipts, 'person hasn’t', 'people haven’t')} confirmed yet.` : 'Nobody left to confirm.'}</Small>
+          <Acts><Btn small href={`/events/${id}/alerts`}>Open alerts</Btn></Acts>
         </Panel>
 
-        <Panel title="Posts & tents">
+        <Panel title="Tasks">
           {d && (
             <Rows>
-              <Row title="Active / in progress" end={<Tag is="ok">{d.tasks.active}</Tag>} />
-              <Row title="Waiting / open" end={<Tag is="time">{d.tasks.open}</Tag>} />
+              <Row title="Under way" end={<Tag is="ok">{d.tasks.active}</Tag>} />
+              <Row title="Not started" end={<Tag is="time">{d.tasks.open}</Tag>} />
               <Row title="Blocked" end={<Tag is={d.tasks.blocked ? 'bad' : 'ok'}>{d.tasks.blocked}</Tag>} />
-              <Row title="Completed" end={<Tag is="ok">{d.tasks.done}</Tag>} />
+              <Row title="Done" end={<Tag is="ok">{d.tasks.done}</Tag>} />
             </Rows>
           )}
           <Acts><Btn small href={`/events/${id}/recap`}>View event recap</Btn></Acts>
