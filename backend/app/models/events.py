@@ -24,6 +24,7 @@ class Event(Base):
     starts_at: Mapped[datetime]
     ends_at: Mapped[datetime]
     capacity: Mapped[int] = mapped_column(default=100)
+    walk_ins: Mapped[int] = mapped_column(default=0, server_default="0")  # let in at the door without a ticket
     registration_open: Mapped[bool] = mapped_column(default=True)
     # Bumped on every change to tasks or dependencies. A recovery plan built on an older graph is stale.
     graph_version: Mapped[int] = mapped_column(default=1)

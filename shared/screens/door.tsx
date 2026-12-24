@@ -1,5 +1,5 @@
 'use client';
-import { type ApiError, away, status, timeFull } from '@cleo/shared';
+import { type ApiError, away, plural, status, timeFull } from '@cleo/shared';
 import { useCallback, useState } from 'react';
 import { Scanner } from '@/components/scanner';
 import { Screen } from '@/components/screen';
@@ -18,9 +18,11 @@ export default function Door() {
   const [said, setSaid] = useState<[boolean, string] | null>(null);
   const [cam, setCam] = useState(false);
   const { act, error } = useAct();
+  const door = useAct();
   const list = guests.data ?? [];
   const seats = list.filter((g) => g.status === 'confirmed');
-  const inside = seats.filter((g) => g.checked_in_at).length;
+  const walked = event.data?.walk_ins ?? 0;
+  const inside = seats.filter((g) => g.checked_in_at).length + walked;
 
   const beep = (ok: boolean) => {
     try {
@@ -34,6 +36,7 @@ export default function Door() {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + (ok ? 0.12 : 0.22));
+      osc.onended = () => { ctx.close(); }; // browsers allow only a few of these at once
     } catch { /* audio optional */ }
   };
 
@@ -52,19 +55,21 @@ export default function Door() {
       setSaid([false, `${(e as Error).message}${at ? ` It was ${away(at)}, at ${timeFull(at)}. Ask to see their college ID.` : ''}`]);
     }
   }, [id]);
-  const walkIn = () => act(() => api.post<{ ticket_code: string }>(`/events/${id}/door/walk-in`), (r) => { beep(true); setSaid([true, `Walk-in checked in (${r.ticket_code}).`]); refresh(); });
+  const walkIn = () => door.act(() => api.post<{ walk_ins: number }>(`/events/${id}/door/walk-in`), (r) => { beep(true); setSaid([true, `One more in. ${plural(r.walk_ins, 'walk-in')} so far.`]); });
+  const undoWalkIn = () => door.act(() => api.del(`/events/${id}/door/walk-in`), () => setSaid([true, 'Took one walk-in back.']));
   const link = () => share(`/e/${event.data!.slug}`, 'Link copied');
   return (
-    <Screen title={manage ? `${inside} in, ${seats.length - inside} to come` : 'At the door'} event={event.data} needs={manage ? [event, guests] : [event]}>
+    <Screen title={manage ? `${inside} in, ${seats.length + walked - inside} to come` : 'At the door'} event={event.data} needs={manage ? [event, guests] : [event]}>
       <Form panel submit={() => { check(code); }}>
         <H2>At the door</H2>
         {cam && <Scanner found={check} fail={(m) => { setCam(false); setSaid([false, m]); }} />}
         <Field label="Ticket code" value={code} set={setCode} autoComplete="off" maxLength={40} hint="Under the QR on their ticket" />
         {said && (said[0] ? <Good>{said[1]}</Good> : <Oops>{said[1]}</Oops>)}
-        {manage && <Acts><Btn small onClick={walkIn}>+1 Fast walk-in</Btn></Acts>}
-        <Acts><Btn small onClick={() => setCam(!cam)}>{cam ? 'Stop' : 'Scan'}</Btn><Submit go>Let them in</Submit></Acts>
+                <Acts><Btn small onClick={() => setCam(!cam)}>{cam ? 'Stop' : 'Scan'}</Btn><Submit go>Let them in</Submit></Acts>
       </Form>
       {manage && <Stack>
+        <Panel title="No ticket?"><Big>{walked ? `${plural(walked, 'walk-in')} so far. Each one uses a seat.` : 'Count people in without a ticket. Each one uses a seat.'}</Big><Oops>{door.error}</Oops>
+          <Acts>{!!walked && <Btn small busy={door.busy} onClick={undoWalkIn}>Take one back</Btn>}<Btn busy={door.busy} onClick={walkIn}>One more in</Btn></Acts></Panel>
         <Panel title="The event page"><Big>Anyone with the link can read it. Getting a seat needs an account.</Big>
           <Switch on={event.data!.registration_open} set={(v) => act(() => api.patch(`/events/${id}`, { registration_open: v }), v ? 'Sign-ups are open' : 'Sign-ups are closed')} note={`${event.data!.going} of ${event.data!.capacity} seats taken`}>Taking sign-ups</Switch>
           <Oops>{error}</Oops><Acts><Btn onClick={link}>Copy the page link</Btn></Acts></Panel>

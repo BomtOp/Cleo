@@ -38,9 +38,19 @@ provider = PracticeMoney()
 
 
 def taken(db: Session, event_id: int) -> int:
-    """Seats that are gone: held while someone pays counts too."""
+    """Seats that are gone. Held while someone pays counts too, and so do people let in without a ticket."""
     return db.scalar(select(func.count()).select_from(Registration).where(
-        Registration.event_id == event_id, Registration.status.in_(("confirmed", "held"))))
+        Registration.event_id == event_id, Registration.status.in_(("confirmed", "held")))) + walked_in(db, event_id)
+
+
+def walked_in(db: Session, event_id: int) -> int:
+    return db.scalar(select(Event.walk_ins).where(Event.id == event_id)) or 0
+
+
+def came(db: Session, event_id: int) -> int:
+    """Everyone who got through the door, with a ticket or without."""
+    return db.scalar(select(func.count()).select_from(Registration).where(
+        Registration.event_id == event_id, Registration.status == "confirmed", Registration.checked_in_at.is_not(None))) + walked_in(db, event_id)
 
 
 def start_payment(db: Session, e: Event, user_id: int, label: str, amount: int, hold: timedelta = TO_PAY, **what) -> Payment:

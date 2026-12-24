@@ -7,7 +7,7 @@ export type Me = {
 };
 export type EventOut = {
   id: number; name: string; slug: string; summary: string; status: string; starts_at: string; ends_at: string; capacity: number;
-  going: number; registration_open: boolean; club: { id: number; name: string; colour: string }; my_registration: string | null; my_role: Role; runs: string[];
+  going: number; walk_ins: number; registration_open: boolean; club: { id: number; name: string; colour: string }; my_registration: string | null; my_role: Role; runs: string[];
   poster: string; bring: string[]; price: number; seats_left: number; ideas_open: boolean; rating: Rating;
 };
 export type EventDetail = EventOut & {

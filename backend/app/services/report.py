@@ -9,6 +9,7 @@ from ..models import (
     Assignment, Booking, BudgetLine, Club, Contact, Event, EventMember, EventPost, EventReport, EventTeam, Extra, Idea, Incident, Institution, Paper, Payment, Permission, Photo, PhotoMark, Registration, Resource, Review,
     RunItem, Speaker, SponsorDeliverable, StateTransition, Task, User, Vibe)
 from . import pdf
+from .tickets import came
 
 # What people write themselves, and what each box is for.
 WORDS = {"objectives": "What we set out to do", "description": "What happened", "winners": "Competitions and winners", "achievements": "What went well", "issues": "What was hard",
@@ -57,7 +58,7 @@ def gather(db: Session, e: Event) -> dict:
         "event": {"name": e.name, "club": club.name, "institution": inst.name, "starts_at": e.starts_at, "ends_at": e.ends_at, "summary": e.summary, "objectives": e.objectives, "venues": rooms, "capacity": e.capacity, "status": e.status, "poster": e.poster},
         "committee": [{"title": t, "level": lv, "name": n, "department": d, "team": tm} for t, lv, n, d, tm in posts],
         "volunteers": [{"name": shown[u], "teams": sorted(teams_of[u]), "hours": round(h, 1)} for u, h in sorted(hours.items(), key=lambda x: (-x[1], shown[x[0]]))],
-        "people": {"registered": count(Registration, Registration.event_id == e.id, Registration.status == "confirmed"), "came": count(Registration, Registration.event_id == e.id, Registration.checked_in_at.is_not(None)),
+        "people": {"registered": count(Registration, Registration.event_id == e.id, Registration.status == "confirmed"), "came": came(db, e.id),
                    "waitlisted": count(Registration, Registration.event_id == e.id, Registration.status == "waitlisted"), "volunteers": len(hours), "hours": round(sum(hours.values()), 1)},
         "programme": [{"title": i.title, "speaker": i.speaker, "planned": i.starts_at, "until": i.ends_at, "began": began.get(i.id), "ended": ended.get(i.id), "status": i.status,
                        "late": minutes(i.starts_at, began[i.id]) if i.id in began else None} for i in run],

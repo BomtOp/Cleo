@@ -1,7 +1,8 @@
 """Mission Control, Global Quick Jump Search, Fast Walk-in Door Counter, My Schedule Bookmarks, and Event Recap."""
 from datetime import timedelta
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sqlalchemy import func, or_, select
 
 from ..core.db import now
@@ -15,6 +16,7 @@ from ..models import (
     Event,
     EventAlert,
     Idea,
+    IdeaVote,
     Incident,
     LiveQuestion,
     Photo,
@@ -26,7 +28,10 @@ from ..models import (
     Speaker,
     Task,
 )
+from ..services import tickets
+from ..services.planning import lock_event
 from .clubs import get_or_404
+from .events import list_events
 from .photos import open_event
 
 router = APIRouter(tags=["ops_extras"])
@@ -39,10 +44,7 @@ def mission_control(event_id: int, user: Me, db: DB):
     e = get_event(db, user, event_id, *MANAGE)
     ts = now()
 
-    total_reg = db.scalar(select(func.count(Registration.id)).where(
-        Registration.event_id == e.id, Registration.status == "confirmed")) or 0
-    checked_in = db.scalar(select(func.count(Registration.id)).where(
-        Registration.event_id == e.id, Registration.status == "confirmed", Registration.checked_in_at.is_not(None))) or 0
+    door = at_the_door(db, e)
 
     tasks = db.scalars(select(Task).where(Task.event_id == e.id)).all()
     task_counts = {"done": 0, "active": 0, "blocked": 0, "open": 0}
@@ -78,11 +80,7 @@ def mission_control(event_id: int, user: Me, db: DB):
 
     return {
         "event": {"id": e.id, "name": e.name, "status": e.status, "capacity": e.capacity},
-        "door": {
-            "confirmed": total_reg,
-            "checked_in": checked_in,
-            "pct": round((checked_in / total_reg) * 100) if total_reg else 0,
-        },
+        "door": door,
         "tasks": task_counts,
         "incidents": [{"id": i.id, "title": i.title, "kind": i.kind, "status": i.status} for i in open_incidents],
         "alerts": {"active": len(active_alerts), "unacked_receipts": unacked_total},
@@ -90,67 +88,51 @@ def mission_control(event_id: int, user: Me, db: DB):
     }
 
 
-# ---- 2. Fast Walk-in Door Counter
+# ---- 2. People at the gate without a ticket
 
 @router.post("/events/{event_id}/door/walk-in", status_code=201)
-def fast_walk_in(event_id: int, user: Me, db: DB):
-    """One-tap walk-in check-in for crowded gates when a guest hasn't pre-registered."""
-    e = get_event(db, user, event_id, *MANAGE)
-    if e.status not in ("approved", "live", "wrap_up"):
-        raise conflict("not_open", "The door isn't open for this event yet.")
-    confirmed = db.scalar(select(func.count(Registration.id)).where(
-        Registration.event_id == e.id, Registration.status == "confirmed")) or 0
-    if e.capacity and confirmed >= e.capacity:
-        raise conflict("full", "Event is at full capacity.")
-    import secrets
-    reg = Registration(
-        event_id=e.id,
-        user_id=user.id,
-        status="confirmed",
-        ticket_code=f"WALK-{secrets.token_hex(4).upper()}",
-        checked_in_at=now(),
-    )
-    db.add(reg)
+def walk_in(event_id: int, user: Me, db: DB):
+    """Count one person in. They have no account, so this is a number and not a ticket in someone else's name."""
+    e = lock_event(db, get_event(db, user, event_id, *MANAGE))  # locked, so two doors can't both use the last seat
+    if e.status not in ("approved", "live"):
+        raise conflict("not_open", "The door isn't open for this event.")
+    if tickets.taken(db, e.id) >= e.capacity:
+        raise conflict("full", "Every seat is taken.")
+    e.walk_ins += 1
     db.commit()
-    return {"id": reg.id, "ticket_code": reg.ticket_code, "checked_in": confirmed + 1}
+    return at_the_door(db, e)
 
 
-# ---- 3. Global Quick Jump Search
+@router.delete("/events/{event_id}/door/walk-in")
+def undo_walk_in(event_id: int, user: Me, db: DB):
+    e = lock_event(db, get_event(db, user, event_id, *MANAGE))
+    if not e.walk_ins:
+        raise conflict("none", "No walk-ins to take back.")
+    e.walk_ins -= 1
+    db.commit()
+    return at_the_door(db, e)
+
+
+def at_the_door(db, e: Event) -> dict:
+    """Walk-ins count as expected and as arrived, so the share never goes over 100%."""
+    expected = e.walk_ins + db.scalar(select(func.count(Registration.id)).where(
+        Registration.event_id == e.id, Registration.status == "confirmed"))
+    came = tickets.came(db, e.id)
+    return {"confirmed": expected, "checked_in": came, "walk_ins": e.walk_ins, "pct": round(came / expected * 100) if expected else 0}
+
+
+# ---- 3. Search
 
 @router.get("/search")
-def global_search(user: Me, db: DB, q: str = ""):
+def global_search(user: Me, db: DB, q: Annotated[str, Query(max_length=80)] = ""):
+    """Finds only what this person could open anyway. Unannounced events and their speakers stay hidden from guests."""
     term = q.strip()
-    like = f"%{term}%" if term else "%"
-
-    clubs = db.scalars(
-        select(Club)
-        .where(Club.institution_id == user.institution_id, or_(Club.name.ilike(like), Club.tagline.ilike(like)))
-        .order_by(Club.name)
-        .limit(8)
-    ).all()
-
-    events = db.scalars(
-        select(Event)
-        .where(
-            Event.institution_id == user.institution_id,
-            Event.status.not_in(("draft",)),
-            or_(Event.name.ilike(like), Event.summary.ilike(like)),
-        )
-        .order_by(Event.starts_at.desc())
-        .limit(8)
-    ).all()
-
-    speakers = db.scalars(
-        select(Speaker)
-        .join(Event)
-        .where(
-            Event.institution_id == user.institution_id,
-            or_(Speaker.name.ilike(like), Speaker.organisation.ilike(like), Speaker.designation.ilike(like)),
-        )
-        .order_by(Speaker.name)
-        .limit(6)
-    ).all()
-
+    has = lambda *cols: or_(*(c.icontains(term, autoescape=True) for c in cols))
+    seen = {e["id"] for e in list_events(user, db)}
+    clubs = db.scalars(select(Club).where(Club.institution_id == user.institution_id, has(Club.name, Club.tagline)).order_by(Club.name).limit(8)).all()
+    events = db.scalars(select(Event).where(Event.id.in_(seen), has(Event.name, Event.summary)).order_by(Event.starts_at.desc()).limit(8)).all()
+    speakers = db.scalars(select(Speaker).where(
+        Speaker.event_id.in_(seen), has(Speaker.name, Speaker.organisation, Speaker.designation)).order_by(Speaker.name).limit(6)).all()
     return {
         "q": term,
         "clubs": [{"id": c.id, "name": c.name, "tagline": c.tagline} for c in clubs],
@@ -203,17 +185,16 @@ def event_recap(event_id: int, user: Me, db: DB):
     my_bookmarks = db.scalar(select(func.count(SessionBookmark.run_item_id)).join(RunItem).where(
         RunItem.event_id == e.id, SessionBookmark.user_id == user.id)) or 0
 
-    total_reg = db.scalar(select(func.count(Registration.id)).where(
-        Registration.event_id == e.id, Registration.status == "confirmed")) or 0
-    checked_in = db.scalar(select(func.count(Registration.id)).where(
-        Registration.event_id == e.id, Registration.status == "confirmed", Registration.checked_in_at.is_not(None))) or 0
+    door = at_the_door(db, e)
     total_photos = db.scalar(select(func.count(Photo.id)).where(
-        Photo.event_id == e.id, Photo.kind == "album", Photo.hidden.is_(False))) or 0
+        Photo.event_id == e.id, Photo.kind == "album", Photo.hidden.is_(False), Photo.state == "approved")) or 0
     incidents_resolved = db.scalar(select(func.count(Incident.id)).where(
         Incident.event_id == e.id, Incident.status.in_(("resolved", "closed")))) or 0
     radio_tx = db.scalar(select(func.count(RadioTransmission.id)).where(
         RadioTransmission.event_id == e.id)) or 0
-    top_idea = db.scalar(select(Idea.text).where(Idea.event_id == e.id).order_by(Idea.id.desc()).limit(1))
+    # The one most people swiped yes to. Hidden ones never show.
+    top_idea = db.scalar(select(Idea.text).join(IdeaVote).where(Idea.event_id == e.id, ~Idea.hidden, IdeaVote.up)
+                         .group_by(Idea.id).order_by(func.count().desc(), Idea.id).limit(1))
 
     return {
         "event": {"id": e.id, "name": e.name, "slug": e.slug, "status": e.status},
@@ -225,8 +206,8 @@ def event_recap(event_id: int, user: Me, db: DB):
             "sessions_saved": my_bookmarks,
         },
         "event_stats": {
-            "going": total_reg,
-            "checked_in": checked_in,
+            "going": door["confirmed"],
+            "checked_in": door["checked_in"],
             "photos": total_photos,
             "incidents_resolved": incidents_resolved if is_org else None,
             "radio_transmissions": radio_tx if is_org else None,

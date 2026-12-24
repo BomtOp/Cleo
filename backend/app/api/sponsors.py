@@ -12,8 +12,8 @@ from ..core.errors import conflict, invalid, not_found
 from ..core.history import audit
 from ..core.permissions import PUBLIC, may_run, need_area
 from ..core.security import DB, Me
-from ..models import BudgetLine, Club, Contact, Event, Institution, Photo, Registration, Review, SponsorDeliverable, SponsorPackage, Sponsorship, User
-from ..services import pdf
+from ..models import BudgetLine, Club, Contact, Event, Institution, Photo, Review, SponsorDeliverable, SponsorPackage, Sponsorship, User
+from ..services import pdf, tickets
 from ..services.pictures import shrink
 from .clubs import get_or_404
 from .files import download
@@ -297,7 +297,7 @@ def sponsor_report(db, user: User, item: int):
     def make() -> bytes:
         club, inst = db.get(Club, e.club_id), db.get(Institution, e.institution_id)
         rows = db.scalars(select(SponsorDeliverable).where(SponsorDeliverable.event_id == e.id, SponsorDeliverable.contact_id == s.contact_id).order_by(SponsorDeliverable.due_at)).all()
-        came = db.scalar(select(func.count()).select_from(Registration).where(Registration.event_id == e.id, Registration.checked_in_at.is_not(None)))
+        came = tickets.came(db, e.id)
         n, stars = db.execute(select(func.count(), func.avg(Review.stars)).where(Review.event_id == e.id, ~Review.hidden)).one()
         kept = sum(r.done_at is not None for r in rows)
         story = [pdf.p(f"Thank you, {s.contact.name}", pdf.H1), pdf.p(f"{e.name}, {pdf.day(e.starts_at)}", pdf.H2),

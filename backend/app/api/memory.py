@@ -243,7 +243,7 @@ def report(event_id: int, user: Me, db: DB):
         "event": e.name, "status": e.status, "lessons": e.lessons,
         "numbers": {
             "registered": counts(Registration, Registration.event_id == e.id, Registration.status == "confirmed"),
-            "came": counts(Registration, Registration.event_id == e.id, Registration.checked_in_at.is_not(None)),
+            "came": tickets.came(db, e.id),
             "tasks": len(tasks), "tasks_done": len(done), "tasks_late": len(late),
             "volunteers": people[0], "volunteer_hours": round(float(people[1] or 0), 1),
             "spent": spent, "planned_spend": planned,
@@ -374,7 +374,7 @@ def public_event(slug: str, db: DB):
     e = db.scalar(select(Event).where(Event.slug == slug, Event.status.in_(("approved", "live", "wrap_up", "closed"))))
     if e is None:
         raise not_found("event")
-    going = db.scalar(select(func.count()).select_from(Registration).where(
+    going = e.walk_ins + db.scalar(select(func.count()).select_from(Registration).where(
         Registration.event_id == e.id, Registration.status == "confirmed"))
     club = db.get(Club, e.club_id)
     return {
