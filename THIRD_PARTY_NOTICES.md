@@ -20,6 +20,7 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | [cryptography](https://pypi.org/project/cryptography/) | 51.0.1 | Apache-2.0 OR BSD-3-Clause |
 | [pywebpush](https://pypi.org/project/pywebpush/) | 2.5.0 | MPL-2.0 |
 | [requests](https://pypi.org/project/requests/) | 2.34.2 | Apache 2.0 |
+| [reportlab](https://pypi.org/project/reportlab/) | 5.2.0 | BSD License |
 | [segno](https://pypi.org/project/segno/) | 1.6.6 | BSD License |
 | [sqlalchemy](https://pypi.org/project/sqlalchemy/) | 2.1.10 | MIT |
 | [uvicorn](https://pypi.org/project/uvicorn/) | 0.58.0 | BSD-3-Clause |
@@ -43,6 +44,7 @@ Cleo is built on this open-source work. The packages below are the ones it uses 
 | [expo-file-system](https://www.npmjs.com/package/expo-file-system) | 58.0.18 | MIT |
 | [expo-font](https://www.npmjs.com/package/expo-font) | 58.0.12 | MIT |
 | [expo-image-manipulator](https://www.npmjs.com/package/expo-image-manipulator) | 58.0.16 | MIT |
+| [expo-document-picker](https://www.npmjs.com/package/expo-document-picker) | 58.0.5 | MIT |
 | [expo-image-picker](https://www.npmjs.com/package/expo-image-picker) | 58.0.10 | MIT |
 | [expo-linking](https://www.npmjs.com/package/expo-linking) | 58.0.18 | MIT |
 | [expo-network](https://www.npmjs.com/package/expo-network) | 58.0.6 | MIT |

@@ -17,7 +17,14 @@ Built for Dev Duel, Elan & nVision 2027, IIT Hyderabad.
 | **Campus home** | Every club in one place: what they do, when they meet, who runs them, what's next, their news, and a way to ask them something. Everyone lands here when no event needs them |
 | **Clubs** | Committees and roles, member tasks, recruitment with interview slots, club equipment, contacts, handover to the next committee |
 | **Planning** | Describe an event in a sentence and get a draft plan, tasks that wait on other tasks, critical path, approvals, budget, risks |
+| **Letters** | Permission letters and NOCs drafted from the event's own details, edited and sent in Cleo, answered with a reason, printed with a code that proves they're real. Every version is kept |
+| **Committee** | An org chart for each event, a dashboard for the event's head and one for each department. A department can be put in charge of photos, guests, sponsors or money |
+| **Calendar** | Month, week and list views of everything an event needs, with clashes shown for people, rooms and kit |
 | **Crew and kit** | Shifts, matching people to jobs with reasons, auto-staffing, swaps, room and equipment bookings, joint events between clubs |
+| **Equipment** | A sticker with a QR code on each thing, who has it, repairs and checks, reminders when it's late, and a count of things that run out |
+| **Money** | Budget by department, bills with receipts, approval by someone other than the sender, a record of who was paid back, spreadsheet and PDF |
+| **Sponsors** | Packages, proposals, promises with proof, and a report to send them afterwards |
+| **Guest care** | Invitations a guest answers without an account, travel, stay, food, who meets them, and a day sheet |
 | **For guests** | A poster for every event (upload one, or Cleo draws it), swipe to pick, what to carry, a timetable that ticks itself off, live cheers, a stamp card, squads for people coming alone |
 | **Getting the word out** | Add an event to your calendar. Share a poster or an announcement to WhatsApp, X, LinkedIn, Telegram or a phone's share sheet. Everyone's link is their own, so organisers see who brought people in. Clubs and people can add their social handles |
 | **Hearing back** | A suggestion box you swipe through, with the favourites ranked for organisers; star ratings and reviews from people who came; Ask Cleo, which answers questions about the event and passes on the ones it can't |
@@ -27,7 +34,8 @@ Built for Dev Duel, Elan & nVision 2027, IIT Hyderabad.
 | **Paying** | Tickets and extras such as T-shirts and food, by UPI, card, net banking or wallet, with receipts, history, refunds and a list for the organisers. **Practice money only** |
 | **On the day** | Live command centre, problem reports, impact, recovery options, programme changes, crew chat with one-tap "all good?" checks, delay and emergency alerts to everyone, private messages to one team, the crew or the organisers with a count of who has said "Got it", handover notes between shifts, ticket scanning at the door, practice drills |
 | **Help** | Numbers to call, "someone's hurt" straight to every organiser, a complaint box that can be anonymous |
-| **Afterwards** | A photo album everyone adds to, how it felt, replay of every change, reports, runbooks to reuse, patterns across events, volunteer passports |
+| **Photos** | Everyone adds photos and short videos, the media team approves them, public albums open from a QR code and only hold pictures whose people agreed, and a memory wall tells the day in order |
+| **Afterwards** | A final report filled in from the records, this year against last year, what went wrong and why, certificates anyone can check by code, how it felt, replay of every change, reports, runbooks to reuse, patterns across events, volunteer passports |
 
 ## Try it
 
@@ -107,8 +115,11 @@ The "Android app" workflow builds the installable file and attaches it to the ru
 
 - Event drafts and recovery options come from written rules, not from a language model.
 - Ask Cleo matches words in the event's own details unless an Anthropic API key is set, so it misses unusual wording. It then offers to pass the question to an organiser.
-- Photos are kept in Postgres, shrunk to 1400 pixels, because the free host has no disk. The free database holds 1 GB, so a real campus would move them to file storage.
+- Photos and videos are kept in Postgres, photos shrunk to 1400 pixels and videos up to 8 MB, because the free host has no disk. The free database holds 1 GB, so a real campus would move them to file storage.
 - The helpline numbers are samples that don't connect, apart from 112.
+- Bills, sponsor money and refunds to volunteers are records. Cleo never moves money, so someone pays outside it and writes that down.
+- Clash warnings cover what is in Cleo. It can't see a lecture timetable or another calendar.
+- The phone app opens videos in the browser.
 - **Payments are practice.** No money moves, and Cleo never asks for a card number or a PIN. Taking real money needs a merchant account with a payment provider. The seat hold, receipt and refund around it are real code.
 - Cleo never posts for anyone. It opens the app with the words and link filled in. Instagram has no link for that, so it goes through the phone's share sheet or a saved picture.
 - The website can send you a notification when it's closed, if you allow it (on an iPhone, only after you add it to the home screen). The phone app can't: it checks for news every few seconds while open.
@@ -117,7 +128,7 @@ The "Android app" workflow builds the installable file and attaches it to the ru
 
 ## Built with
 
-Python 3.13, FastAPI, SQLAlchemy, Alembic, Postgres 16, OR-Tools, Pillow, pywebpush, the Anthropic SDK (optional at run time); TypeScript, React 19, Next.js 16, Expo 58, React Native. Every library and font is credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Python 3.13, FastAPI, SQLAlchemy, Alembic, Postgres 16, OR-Tools, Pillow, ReportLab, pywebpush, the Anthropic SDK (optional at run time); TypeScript, React 19, Next.js 16, Expo 58, React Native. Every library and font is credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## AI tools
 

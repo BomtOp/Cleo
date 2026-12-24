@@ -53,6 +53,28 @@ The website holds one stream open (`/events/{id}/stream`). The phone asks `/even
 
 `services/pictures.py`. The app shrinks a picture before sending it. The server opens it with Pillow, refuses anything that isn't a picture or is too large, turns it the right way up, and saves two JPEG sizes. Saving again drops the hidden details, such as where the photo was taken. Three reports hide a photo until an organiser looks.
 
+Videos are checked by their first bytes, not their name, and streamed in pieces so a phone can skip ahead. With checking switched on, a photo waits until the media team says yes. A public album only shows photos that are approved, not hidden, and marked as agreed by the people in them. Making an album private throws its code away, so an old QR code stops working.
+
+## Looking after one part of an event
+
+`may_run` and `need_area` in `core/permissions.py`. Organisers run everything. A department with `looks_after = "guests"` lets its own head run the guests, and nothing else. The menus use the same answer (`runs` on the event), so nobody sees a page they can't open.
+
+## Letters, reports and certificates
+
+`services/pdf.py` draws every PDF with ReportLab. The figures in a final report are counted when it opens (`services/report.py`), and copied into `report_versions` when it's sent, so a sent report never changes. A certificate is given only to people the records say earned one. Cancelling keeps the row, so its code says it no longer counts.
+
+## Bills
+
+`api/spending.py`. Approving locks the budget line and adds the bill to it in one transaction, so two approvals can't lose one. Nobody can approve or pay back their own bill.
+
+## Equipment and supplies
+
+`services/kit.py`, `api/stock.py`. Everything that happens to a thing adds a row to its log. Taking supplies locks the row, so a count can't go below zero. The worker reminds whoever is late, once a day.
+
+## From idea to handover
+
+`services/lifecycle.py` works out how far each step has got by counting records. Nothing stores "step 7 done", so it can't be wrong. Starting a club handover gathers unpaid bills, sponsor promises, letters and reports along with the open tasks.
+
 ## Chat, alerts and complaints
 
 Crew chat asks for new messages every three seconds. A "check" is a message with buttons, and "Need a hand" tells the organisers. `services/alerts.py` sends one alert to everyone with a ticket or a shift. A new delay replaces the old one, so guests never see two. Moving a session on the programme sends the delay by itself. "Someone's hurt" opens a normal problem report, so it shows up in the live view and the replay.

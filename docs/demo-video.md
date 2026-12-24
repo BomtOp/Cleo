@@ -16,11 +16,11 @@ Record the website in one window and the phone (or a second, narrow window) besi
 | 2:20 | Plan, Rooms and kit: slide a booking onto a clash | "Two clubs can't book the same thing. The database itself refuses." |
 | 2:35 | New event: describe one in a sentence | "Planning starts from one line, using what past events learned." |
 | 2:55 | After, History: replay, then a runbook | "Every change is kept, so the next committee can see what happened and reuse what worked." |
-| 3:05 | Crew, Chat: a check, then the photo album | "Organisers ask the whole crew with one tap, and see the event the way students saw it." |
+| 3:05 | Overview, Dashboard: scroll to "From idea to handover" | "Every step of an event on one page, counted from the records: letters, committee, budget, guests, photos, report." |
 | 3:20 | Phone, the fest, Join in, Ideas: swipe three cards | "Before an event, students swipe on what they want. Organisers get a ranked list." |
 | 3:35 | Questions, Ask Cleo: "Will there be food?", then something odd | "It answers from what the event has saved. When it doesn't know, it says so and asks a person." |
 | 3:45 | Open Mic Night: pay, receipt | "Practice money, but the seat hold and the receipt work as they would for real." |
-| 3:55 | Website, Plan, Permissions | "One board of who said yes, who said no, and who we're waiting for." |
+| 3:55 | Website, Plan, Permissions, then After, Photos | "Letters are drafted, sent and answered here. The media team approves photos, and a QR code opens the public album." |
 | 4:05 | The README diagram | "One backend, one Postgres, a website and an app that share their screens. Recovery is tested, including two people acting at the same second." |
 
 If the wrong thing happens while recording, reset the sample data and take that part again.
