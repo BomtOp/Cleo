@@ -151,8 +151,8 @@ def transmit(event_id: int, body: TransmitIn, user: Me, db: DB):
             raise invalid("Tap to talk and record a clip first.")
         try:
             raw_audio = base64.b64decode(body.audio_b64, validate=True)
-        except Exception:
-            raise invalid("Could not read that audio clip.")
+        except ValueError:
+            raise invalid("Could not read that audio clip.") from None
         if len(raw_audio) == 0 or len(raw_audio) > MAX_AUDIO_BYTES:
             raise invalid("Voice clips must be under 30 seconds.")
         # Served back from our own address, so it must never be something a browser would run.

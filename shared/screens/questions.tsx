@@ -2,7 +2,7 @@
 import { plural, type Question, type Questions } from '@cleo/shared';
 import { useState } from 'react';
 import { Screen } from '@/components/screen';
-import { Acts, Btn, Chips, Field, Form, More, None, Oops, Panel, Row, Rows, Small, Stack, Submit, TextBtn, TextLink } from '@/components/ui';
+import { Acts, Btn, Chips, Field, Form, None, Oops, Panel, Row, Rows, Small, Stack, Submit, TextBtn, TextLink } from '@/components/ui';
 import { api, useAct, useApi, useEvent } from '@/lib/data';
 import { useId } from '@/lib/route';
 

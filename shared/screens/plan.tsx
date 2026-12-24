@@ -1,5 +1,5 @@
 'use client';
-import { minutes, type Plan, plural, status, type Task, time, timeFull, waitsOn, when } from '@cleo/shared';
+import { type Plan, plural, status, type Task, time, timeFull, waitsOn, when } from '@cleo/shared';
 import { useMemo, useState } from 'react';
 import { Bunting } from '@/components/bunting';
 import { JobBar } from '@/components/job-bar';

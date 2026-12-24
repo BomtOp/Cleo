@@ -235,7 +235,7 @@ def incident_detail(incident_id: int, user: Me, db: DB):
     hit = {x.task_id for x in i.impacts if x.effect != "safe"}
     items = db.scalars(select(RunItem).where(
         RunItem.event_id == e.id, RunItem.status == "scheduled",
-        or_(RunItem.task_id.in_(hit), RunItem.id == i.run_item_id, 
+        or_(RunItem.task_id.in_(hit), RunItem.id == i.run_item_id,
             (RunItem.resource_id == i.resource_id) & (RunItem.resource_id.is_not(None)))).order_by(RunItem.starts_at))
     history = db.scalars(select(StateTransition).where(
         StateTransition.event_id == e.id, StateTransition.correlation_id == recovery.cause_of(i)).order_by(StateTransition.id))

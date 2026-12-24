@@ -5,7 +5,7 @@ import { CHECKS } from '../parts/checks';
 import { num } from '../parts/num';
 import { PageCode } from '@/components/fun';
 import { Screen } from '@/components/screen';
-import { Acts, Big, Btn, Field, Form, Good, More, None, Oops, Pair, Panel, Row, Rows, Small, Stack, Submit, Tag, Time, Why } from '@/components/ui';
+import { Acts, Big, Field, Form, Good, More, None, Oops, Pair, Panel, Row, Rows, Small, Stack, Submit, Tag, Time, Why } from '@/components/ui';
 import { api, useAct, useApi, useClub } from '@/lib/data';
 import { useId } from '@/lib/route';
 

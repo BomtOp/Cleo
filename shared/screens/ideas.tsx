@@ -20,7 +20,7 @@ export default function IdeasPage() {
       empty={d && !d.open && !d.can_manage && !d.ranked.length && { title: 'The box is closed', say: 'The organisers can open a suggestion box before the event. Look again later.' }}>
       {d && <>
         <Stack>
-          <Deck id={id} d={d} />
+          <Deck d={d} />
           {d.open && <Suggest id={id} left={d.left} />}
         </Stack>
         <Stack>
@@ -35,7 +35,7 @@ export default function IdeasPage() {
   );
 }
 
-function Deck({ id, d }: { id: number; d: Ideas }) {
+function Deck({ d }: { d: Ideas }) {
   // Cards leave the pile as soon as they're answered, so there's no wait between swipes.
   const [done, setDone] = useState<number[]>([]);
   const [last, setLast] = useState<{ id: number; text: string } | null>(null);

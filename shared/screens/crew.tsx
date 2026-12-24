@@ -3,7 +3,7 @@ import { type Assignment, type Candidates, type Crew, type CrewSpot, first, type
 import { useMemo, useState } from 'react';
 import { CrewStage } from '@/components/crew-stage';
 import { OpenJobs } from '../parts/guest-event';
-import { Screen, Set } from '@/components/screen';
+import { Screen } from '@/components/screen';
 import { Acts, Big, Btn, Face, Field, H2, Links, More, None, Oops, Panel, Row, Rows, Sk, Slider, Small, Stack, Tag, TextBtn, Time, Why } from '@/components/ui';
 import { api, share, toast, useAct, useApi, useEvent, useLive } from '@/lib/data';
 import { useId, useQuery } from '@/lib/route';

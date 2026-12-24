@@ -1,4 +1,4 @@
-import { date, first, type Handles, HANDLE_SITES, type News, type PosterOf, rupees, type ShareLink, type SiteKey, sitesFor } from '@cleo/shared';
+import { date, first, type Handles, HANDLE_SITES, type News, type PosterOf, rupees, type ShareLink, sitesFor } from '@cleo/shared';
 import { useEffect, useState } from 'react';
 import { OutLink, Sites } from '@/components/fun';
 import { Acts, Btn, Links, Oops, P, Panel, Small } from '@/components/ui';
@@ -10,11 +10,11 @@ type Said = { path: string; text: string; club?: Handles; mine?: Handles; slug?:
 function Buttons({ path, text, club, mine, slug }: Said) {
   const sheet = useSheet();
   const url = site() + path;
-  const go = (key: SiteKey, open: ((p: { text: string; url: string; club?: Handles }) => string) | null) => (open ? openOut(open({ text, url, club })) : picture());
+  const go = (open: ((p: { text: string; url: string; club?: Handles }) => string) | null) => (open ? openOut(open({ text, url, club })) : picture());
   const picture = () => sharePicture(`/public/events/${slug}/card.jpg?story=true`, slug!, url);
   const copyWhatsApp = () => api.get<{ text: string }>(`/public/events/${slug}/whatsapp`).then((r) => copy(r.text, 'WhatsApp update copied'), () => copy(`${text} ${url}`, 'Copied'));
   return <>
-    <Sites>{sitesFor(mine).filter((s) => s.go || slug).map((s) => <Btn key={s.key} onClick={() => go(s.key, s.go)}>{s.name}</Btn>)}</Sites>
+    <Sites>{sitesFor(mine).filter((s) => s.go || slug).map((s) => <Btn key={s.key} onClick={() => go(s.go)}>{s.name}</Btn>)}</Sites>
     <Acts>
       <Btn small onClick={() => copy(url, 'Link copied')}>Copy the link</Btn>
       {!!slug && <Btn small onClick={copyWhatsApp}>Copy WhatsApp update</Btn>}

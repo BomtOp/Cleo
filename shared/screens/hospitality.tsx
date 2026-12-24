@@ -30,12 +30,12 @@ export default function Hospitality() {
       <Panel title="At a glance"><Nums items={[[d.counts.yes, 'coming'], [d.counts.invited, 'not answered'], [d.counts.here, 'here now'], [d.counts.party, 'people to feed']]} />
         {d.guests.length > 2 && <Field label="Show" value={show} set={setShow} options={[['', 'Everyone'], ['gaps', 'Something missing'], ['not_asked', 'Not invited yet'], ['invited', 'No answer yet'], ['yes', 'Coming'], ['here', 'Here now'], ['no', "Can't come"]]} />}
         <Oops>{error}</Oops><Acts><Btn small href={`/events/${id}/speakers`}>Add a guest</Btn><Btn small busy={busy} onClick={() => act(() => download('guest-plan', id))}>Print the day sheet</Btn></Acts>{!list.length && <None>None like that.</None>}</Panel>
-      {list.filter((_, i) => i % 2 === 1).map((g) => <One key={g.id} g={g} id={id} />)}
+      {list.filter((_, i) => i % 2 === 1).map((g) => <One key={g.id} g={g} />)}
     </Stack>
-    <Stack>{list.filter((_, i) => i % 2 === 0).map((g) => <One key={g.id} g={g} id={id} />)}</Stack></>}</Screen>;
+    <Stack>{list.filter((_, i) => i % 2 === 0).map((g) => <One key={g.id} g={g} />)}</Stack></>}</Screen>;
 }
 
-function One({ g, id }: { g: Guest; id: number }) {
+function One({ g }: { g: Guest }) {
   const { act, error, busy } = useAct();
   const [is, word] = g.answer === 'no' ? (['bad', "Can't come"] as const) : status('other', g.answer);
   const invite = () => act(() => api.post<{ link: string }>(`/guests/${g.id}/invited`), (r) => share(r.link, 'Link copied. Send it to them yourself'));

@@ -227,7 +227,7 @@ def certificate(inst: Institution, *, name: str, line: str, detail: str, code: s
 def stickers(owner: str, items: list[tuple[str, str, str]]) -> bytes:
     """Three across and seven down, sized for ordinary label paper."""
     out = BytesIO()
-    w, h = A4
+    h = A4[1]
     c = Canvas(out, pagesize=A4)
     c.setTitle(f"{owner} kit stickers")
     each_w, each_h = 63 * mm, 38 * mm

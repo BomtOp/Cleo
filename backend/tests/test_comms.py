@@ -275,7 +275,7 @@ def test_questions_are_limited_and_can_be_removed(as_):
 
 
 def test_no_questions_or_polls_once_it_is_over(as_):
-    ananya, zoya = as_("ananya"), as_("zoya")
+    zoya = as_("zoya")
     zoya("POST", "/events/3/qa/questions", 409, json={"text": "Is anyone still here"})
 
 

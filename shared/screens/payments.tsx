@@ -1,5 +1,5 @@
 'use client';
-import { type Extra, type Payment, plural, rupees, status, when } from '@cleo/shared';
+import { type Extra, type Payment, rupees, status, when } from '@cleo/shared';
 import { useState } from 'react';
 import { Screen } from '@/components/screen';
 import { Acts, Btn, Field, Form, Good, More, None, Nums, Oops, P, Pair, Panel, Row, Rows, Small, Stack, Submit, Switch, Tag, TextLink } from '@/components/ui';
