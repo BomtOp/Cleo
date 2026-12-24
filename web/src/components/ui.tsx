@@ -89,6 +89,8 @@ export const Meter = ({ part, of, label }: { part: number; of: number; label: st
 type Kids = { children?: ReactNode };
 export const Big = ({ children }: Kids) => <p className="big" aria-live="polite">{children}</p>;
 export const P = ({ children }: Kids) => <p>{children}</p>;
+/** A longer piece someone wrote, with its paragraphs kept apart. */
+export const Passage = ({ text }: { text: string }) => <div className="passage">{text.split(/\n\s*\n/).map((t, i) => <p key={i}>{t}</p>)}</div>;
 export const Small = ({ children }: Kids) => <small className="note">{children}</small>;
 export const H2 = ({ children }: Kids) => <h2 className="again">{children}</h2>;
 export const B = ({ children }: Kids) => <b>{children}</b>;
@@ -121,7 +123,7 @@ export const MonthGrid = ({ blanks, days, choose }: { blanks: number; days: { n:
 /** A chart of who answers to whom. A card folds away the people under it. */
 export const Tree = ({ children }: Kids) => <ul className="tree">{children}</ul>;
 export const Branch = ({ card, under, wide, children }: { card: ReactNode; under: number; wide?: boolean; children?: ReactNode }) => (
-  <li><div className="twig">{card}</div>{!!under && <details open><summary>{under === 1 ? '1 person' : `${under} people`} under them</summary><ul className={wide ? 'fan' : ''}>{children}</ul></details>}</li>
+  <li><div className="twig">{card}</div>{!!under && <details open><summary>{under === 1 ? '1 place' : `${under} places`} under them</summary><ul className={wide ? 'fan' : ''}>{children}</ul></details>}</li>
 );
 
 /** datetime-local works in the browser's own time zone; the backend stores UTC. */

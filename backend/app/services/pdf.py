@@ -14,7 +14,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
-from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import CondPageBreak, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..core.config import settings
 from ..models import Institution
@@ -30,6 +30,7 @@ SMALL = ParagraphStyle("small", TEXT, fontSize=8.8, leading=12, textColor=MUTE, 
 CELL = ParagraphStyle("cell", TEXT, fontSize=9.2, leading=12.5, spaceAfter=0)
 RIGHT = ParagraphStyle("right", CELL, alignment=2)
 HEAD = ParagraphStyle("head", CELL, fontName="Strong", textColor=white)
+HEAD_RIGHT = ParagraphStyle("head-right", HEAD, alignment=2)
 H1 = ParagraphStyle("h1", TEXT, fontName="Strong", fontSize=19, leading=23, spaceAfter=4)
 H2 = ParagraphStyle("h2", TEXT, fontName="Strong", fontSize=13, leading=17, spaceBefore=12, spaceAfter=5)
 WIDTH = A4[0] - 40 * mm
@@ -65,7 +66,7 @@ def p(text, style: ParagraphStyle = TEXT) -> Paragraph:
 def table(head: list[str], rows: list[list], widths: list[float], right: tuple[int, ...] = ()) -> Table:
     """Widths are shares of the page. A long table repeats its heading on each page."""
     whole = sum(widths)
-    cells = [[p(h, HEAD) for h in head]] + [[p(c, RIGHT if i in right else CELL) for i, c in enumerate(r)] for r in rows]
+    cells = [[p(h, HEAD_RIGHT if i in right else HEAD) for i, h in enumerate(head)]] + [[p(c, RIGHT if i in right else CELL) for i, c in enumerate(r)] for r in rows]
     t = Table(cells, colWidths=[WIDTH * w / whole for w in widths], repeatRows=1)
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), INK), ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 1), (-1, -1), 0.5, LINE),
                            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [white, SAND]), ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
@@ -104,7 +105,7 @@ def signatures(names: list[tuple[str, str]]) -> KeepTogether:
 def page(inst: Institution, title: str, story: list, *, club: str = "", foot: str = "") -> bytes:
     """A4 with the college's name on top of the first page and page numbers below."""
     out = BytesIO()
-    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=20 * mm - 6, rightMargin=20 * mm - 6, topMargin=42 * mm, bottomMargin=20 * mm, title=title, author=inst.name, creator="Cleo")
+    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=20 * mm - 6, rightMargin=20 * mm - 6, topMargin=18 * mm, bottomMargin=20 * mm, title=title, author=inst.name, creator="Cleo")
 
     def below(c: Canvas, d):
         c.setFont("Body", 8)
@@ -139,7 +140,12 @@ def page(inst: Institution, title: str, story: list, *, club: str = "", foot: st
         below(c, d)
         c.restoreState()
 
-    doc.build(story, onFirstPage=first, onLaterPages=later)
+    whole: list = [Spacer(1, 24 * mm, isGlue=False)]  # room for the letterhead, on the first page only
+    for i, x in enumerate(story):
+        if getattr(x, "style", None) is H2 and i + 1 < len(story):
+            whole.append(CondPageBreak(38 * mm))  # a heading never sits alone at the foot of a page
+        whole.append(x)
+    doc.build(whole, onFirstPage=first, onLaterPages=later)
     return out.getvalue()
 
 

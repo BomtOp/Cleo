@@ -368,9 +368,10 @@ a.poster:hover{transform:rotate(-1.5deg) translateY(-6px)}a.poster:active{transf
 
 /* ===== calendar you can press, and the committee chart ===== */
 .month.press button{min-height:52px;border:var(--outline-fine) solid transparent;border-radius:12px;font:inherit;display:grid;align-content:center;justify-items:center;line-height:1.1}.month.press i{font-style:normal;height:12px;line-height:12px;letter-spacing:1px}.month.press .due{border-radius:12px;border-color:var(--ink)}.month.press .ac{background:var(--sand)}.month.press .today{border-color:var(--ink);font-weight:800}.month.press [aria-pressed=true]{border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
-.tree,.tree ul{list-style:none;margin:0;padding:0}.tree li{position:relative;padding-top:12px}.tree ul{margin-left:20px;border-left:3px solid var(--ink);padding-left:18px}.tree ul>li::before{content:"";position:absolute;left:-18px;top:42px;width:18px;height:3px;background:var(--ink)}
+.tree,.tree details>ul{list-style:none;margin:0;padding:0}.tree>li,.tree details>ul>li{position:relative;padding-top:12px}.tree details>ul{margin-left:10px;border-left:3px solid var(--ink);padding-left:18px}.tree details>ul>li::before{content:"";position:absolute;left:-18px;top:42px;width:18px;height:3px;background:var(--ink)}
 .twig{border:var(--outline-fine) solid var(--ink);border-radius:var(--round-button);background:#fff;padding:10px 12px;box-shadow:var(--shadow-button)}.twig .rows li{padding:0;min-height:44px}.tree>li>.twig{background:var(--sand)}
-.tree summary{min-height:40px;display:flex;align-items:center;font-weight:700;font-size:14px;color:var(--mute);cursor:pointer;margin-left:20px}
-@media(min-width:1000px){.tree .fan{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 22px;align-items:start;border-left:0;border-top:3px solid var(--ink);margin:0;padding:0}.tree .fan>li::before{left:26px;top:0;width:3px;height:12px}}
+.tree summary{min-height:40px;display:flex;align-items:center;font-weight:700;font-size:14px;color:var(--mute);cursor:pointer;margin-left:10px}
+@media(min-width:1000px){.tree details>.fan{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 22px;align-items:start;border-left:0;border-top:3px solid var(--ink);margin:0;padding:0}.tree details>.fan>li::before{left:26px;top:0;width:3px;height:12px}}
 img.face{object-fit:cover}
 @media(max-width:600px){.sections{overflow-x:auto;scrollbar-width:none;gap:4px}.sections::-webkit-scrollbar{display:none}.sections a{font-size:14.5px;padding:0 3px}}
+.passage{display:grid;gap:12px}.passage p{white-space:pre-line}

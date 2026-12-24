@@ -5,7 +5,7 @@ import { AUTHORITY, Files, type Paper } from '../parts/letters';
 import { PeopleSearch } from '../parts/people-search';
 import { PickFile } from '@/components/fun';
 import { Screen } from '@/components/screen';
-import { Acts, Big, Btn, Field, fromLocal, H2, More, None, Oops, P, Panel, Row, Rows, Small, Stack, Switch, Tag, TextBtn, toLocal } from '@/components/ui';
+import { Acts, Big, Btn, Field, fromLocal, H2, More, None, Oops, P, Panel, Passage, Row, Rows, Small, Stack, Switch, Tag, TextBtn, toLocal } from '@/components/ui';
 import { api, download, useAct, useApi, useEvent } from '@/lib/data';
 import { useGo, useId } from '@/lib/route';
 
@@ -32,11 +32,11 @@ export default function Letter() {
           {p.can_edit && <Btn go busy={busy} onClick={() => act(() => api.post(`/papers/${p.id}/send`), p.decider ? `Sent to ${p.decider.name}` : 'Marked as sent. Hand over the printed letter')}>{p.status === 'draft' ? 'Send it' : 'Send it again'}</Btn>}</Acts>
         {p.can_edit && !p.decider && <Small>Nobody on Cleo is set to answer this, so print it and write down what they say.</Small>}</Panel>
       {p.can_decide && <Answer key={p.status} p={p} />}
-      {p.can_edit ? <Words key={`${p.id}-${p.version}-${p.status}`} p={p} /> : <Panel title="The letter">{p.body.split('\n\n').map((t, i) => <P key={i}>{t}</P>)}</Panel>}
+      {p.can_edit ? <Words key={`${p.id}-${p.version}-${p.status}`} p={p} /> : <Panel title="The letter"><Passage text={p.body} /></Panel>}
     </Stack>
     <Stack>
       <Panel title="Files"><Files list={p.files} edit={p.can_attach} />{p.can_attach && <Attach id={p.id} />}</Panel>
-      <Panel title="How it got here"><Rows>{[...p.steps].reverse().map((s) => <Row key={s.id} title={`${status('paper', s.status)[1]}${s.version > 1 ? `, version ${s.version}` : ''}`} detail={`${date(s.at)}, ${timeFull(s.at)}${s.by ? `, ${s.by}` : ''}`}>{!!s.remarks && <Small>“{s.remarks}”</Small>}{s.status === 'submitted' && <More label="What was sent"><H2>{s.title}</H2>{s.body.split('\n\n').map((t, i) => <P key={i}>{t}</P>)}</More>}</Row>)}</Rows></Panel>
+      <Panel title="How it got here"><Rows>{[...p.steps].reverse().map((s) => <Row key={s.id} title={`${status('paper', s.status)[1]}${s.version > 1 ? `, version ${s.version}` : ''}`} detail={`${date(s.at)}, ${timeFull(s.at)}${s.by ? `, ${s.by}` : ''}`}>{!!s.remarks && <Small>“{s.remarks}”</Small>}{s.status === 'submitted' && <More label="What was sent"><H2>{s.title}</H2><Passage text={s.body} /></More>}</Row>)}</Rows></Panel>
       {manage && !p.submitted_at && <Panel title="Not needed?"><None>It was never sent, so it can go.</None><Acts><Btn busy={busy} onClick={() => act(() => api.del(`/papers/${p.id}`), () => go.replace(`/events/${p.event.id}/permissions`))}>Throw it away</Btn></Acts></Panel>}
     </Stack></>}</Screen>;
 }

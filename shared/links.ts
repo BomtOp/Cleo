@@ -81,5 +81,5 @@ export function wayfind(path: string, { event, club, student }: { event?: Spot; 
   if (best && root && best.href === root && !front) best = undefined; // a page that isn't in any section
   const crumbs: Links = event ? [['Events', '/events'], [event.name, root]] : club ? [['Clubs', '/clubs'], [club.name, root]]
     : TABS.some(([, , h]) => h === path) || mine ? [] : [[TABS.find(([, , h]) => h === tab)![0], tab]];
-  return { tab, crumbs, sections, section: best?.section, page: exact ? best?.name : TABS.find(([, , h]) => h === path && h !== '/campus')?.[0], front };
+  return { tab, crumbs, sections, section: best?.section, page: exact ? best?.name : path === '/calendar' ? 'Calendar' : TABS.find(([, , h]) => h === path && h !== '/campus')?.[0], front };
 }

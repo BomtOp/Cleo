@@ -11,7 +11,7 @@ export function Chart({ posts, extra }: { posts: Post[]; extra?: (p: Post) => Re
   const count = (id: number): number => under(id).reduce((n, p) => n + 1 + count(p.id), 0);
   const draw = (p: Post): ReactNode => {
     const kids = under(p.id);
-    return <Branch key={p.id} under={count(p.id)} wide={kids.length > 2} card={<Rows><Row lead={<Face id={p.user_id} photo={p.photo} />} title={<NameLink href={`/people/${p.user_id}`}>{p.name}</NameLink>} detail={[p.title, p.responsibilities].filter(Boolean).join('. ')}>{extra?.(p)}</Row></Rows>}>{kids.map(draw)}</Branch>;
+    return <Branch key={p.id} under={count(p.id)} wide={kids.length > 2} card={<Rows><Row lead={<Face id={p.user_id} photo={p.photo} />} title={<NameLink href={`/people/${p.user_id}`}>{p.name}</NameLink>} detail={[p.title, p.responsibilities].filter(Boolean).join('. ')} end={extra?.(p)} /></Rows>}>{kids.map(draw)}</Branch>;
   };
   return posts.length ? <Tree>{under(null).map(draw)}</Tree> : <None>Nobody has a place yet.</None>;
 }

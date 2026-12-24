@@ -147,7 +147,7 @@ def to_pdf(db: Session, e: Event, r: EventReport, d: dict) -> bytes:
         if e.poster and (x := db.scalar(select(Photo).where(Photo.key == e.poster))):
             pics.append((x.full, "The poster"))
         hearts = select(func.count()).select_from(PhotoMark).where(PhotoMark.photo_id == Photo.id, PhotoMark.kind == "love").scalar_subquery()
-        for x in db.scalars(select(Photo).where(Photo.event_id == e.id, Photo.kind == "album", ~Photo.hidden, *album_ok()).order_by(*best_first(), hearts.desc(), Photo.id).limit(7 if kind == "full" else 3)):
+        for x in db.scalars(select(Photo).where(Photo.event_id == e.id, Photo.kind == "album", ~Photo.hidden, *album_ok()).order_by(*best_first(), hearts.desc(), Photo.id).limit(5 if kind == "full" else 3)):
             pics.append((x.full, f"{x.caption + '. ' if x.caption else ''}Photo by {x.user.name}"))
         committee = [[c["title"], c["name"], c["team"] or "Whole event"] for c in d["committee"] if c["level"] != "volunteer"]
         grid("Organising committee", ["Place", "Name", "Department"], committee, [3, 3, 2])
@@ -173,7 +173,7 @@ def to_pdf(db: Session, e: Event, r: EventReport, d: dict) -> bytes:
             s.extend([p("Lessons for next year", pdf.H2), p(e.lessons)])
         words("recommendations", "commitments")
         if pics:
-            s.append(p("Photographs", pdf.H2))
+            s += [pdf.CondPageBreak(90 * pdf.mm), p("Photographs", pdf.H2)]
             s.extend(pdf.pictures(pics))
     if kind == "full":
         grid("Volunteers", ["Name", "Department", "Hours"], [[v["name"], ", ".join(v["teams"]), v["hours"]] for v in d["volunteers"]], [4, 4, 1.5], (2,))

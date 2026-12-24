@@ -42,7 +42,7 @@ export function Bar({ way }: { way: Way }) {
       {way.crumbs.length ? way.crumbs.map(([name, href], i) => <Fragment key={href}>{i > 0 && <i aria-hidden>/</i>}<Link href={href} className={i && i === last ? 'name' : 'up'}>{!i && <span aria-hidden>‹ </span>}{name}</Link></Fragment>) : <Link href="/campus">Cleo</Link>}
     </nav>
     {way.sections.length > 1 && <nav className="sections" aria-label="Sections">{way.sections.map((x) => <Link key={x.name} href={x.pages[0][1]} aria-current={x === way.section ? 'true' : undefined}>{x.name}</Link>)}</nav>}
-    {(way.section?.pages.length ?? 0) > 1 && <nav className="tabs" aria-label={way.section!.name}>{way.section!.pages.map(([name, href]) => <Link key={href} href={href} aria-current={path === href ? 'page' : path.startsWith(`${href}/`) ? 'true' : undefined}>{name}</Link>)}</nav>}
+    {(way.section?.pages.length ?? 0) > 1 && <nav className="tabs" aria-label={way.section!.name}>{way.section!.pages.map(([name, href]) => <Link key={href} href={href} aria-current={path === href ? 'page' : name !== 'Overview' && path.startsWith(`${href}/`) ? 'true' : undefined}>{name}</Link>)}</nav>}
   </>;
 }
 

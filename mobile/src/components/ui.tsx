@@ -76,6 +76,8 @@ const Inline = ({ children, style }: Kids & { style: StyleProp<TextStyle> }) => 
 };
 export const Big = ({ children }: Kids) => <Para style={s.big}>{children}</Para>;
 export const P = ({ children }: Kids) => <Para style={s.body}>{children}</Para>;
+/** A longer piece someone wrote, with its paragraphs kept apart. */
+export const Passage = ({ text }: { text: string }) => <View style={{ gap: 12 }}>{text.split(/\n\s*\n/).map((t, i) => <Text key={i} style={s.body}>{t}</Text>)}</View>;
 export const Small = ({ children }: Kids) => <Para style={s.small} gap={8}>{children}</Para>;
 export const None = ({ children }: Kids) => <Para style={s.none}>{children}</Para>;
 export const H2 = ({ children }: Kids) => <View style={{ marginTop: 20, marginBottom: 8 }} accessibilityRole="header"><Loose style={s.h2}>{children}</Loose></View>;
@@ -158,7 +160,7 @@ export function Branch({ card, under, children }: { card: ReactNode; under: numb
   const [on, set] = useState(true);
   return <View>
     <View style={{ borderWidth: 2.5, borderColor: c.ink, borderRadius: tokens.radius.button, backgroundColor: '#fff', paddingHorizontal: 12 }}>{card}</View>
-    {!!under && <><Pressable style={{ minHeight: 44, justifyContent: 'center', marginLeft: 14 }} onPress={() => set(!on)} accessibilityRole="button" accessibilityState={{ expanded: on }}><Text style={s.small}>{`${on ? '−' : '+'} ${under === 1 ? '1 person' : `${under} people`} under them`}</Text></Pressable>
+    {!!under && <><Pressable style={{ minHeight: 44, justifyContent: 'center', marginLeft: 14 }} onPress={() => set(!on)} accessibilityRole="button" accessibilityState={{ expanded: on }}><Text style={s.small}>{`${on ? '−' : '+'} ${under === 1 ? '1 place' : `${under} places`} under them`}</Text></Pressable>
       {on && <View style={{ marginLeft: 12, paddingLeft: 12, borderLeftWidth: 3, borderColor: c.ink, gap: 12 }}>{children}</View>}</>}
   </View>;
 }

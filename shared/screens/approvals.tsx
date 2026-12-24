@@ -21,7 +21,7 @@ export default function Approvals() {
   return (
     <Screen title={total ? `${plural(total, 'thing')} to decide` : 'Nothing to sign'} needs={student ? [me, asked] : [me, read, asked]}>
       <Stack><LettersForMe />{asked.data?.map((p, i) => <Answer key={p.id} p={p} go={!i && !mine.length} />)}{mine.length ? mine.map((a, i) => <Decide key={a.id} a={a} go={!i} override={me.data!.campus_role === 'admin' && a.approver_role !== 'admin'} />) : !total && <Panel><Big>{student ? 'When a team needs your permission for something, it lands here.' : 'New events and requests land here when a club needs your yes.'}</Big></Panel>}</Stack>
-      <Stack>{!!rest.length && <Panel title="With someone else"><Rows>{rest.map((a) => <Row key={a.id} title={a.event.name} detail={a.event.club.name} end={<Tag is="time">{ROLES[a.approver_role]}</Tag>} />)}</Rows></Panel>}{me.data?.campus_role === 'admin' && <><CampusRoles /><Panel title="The college"><P>The letterhead on every letter, and the exam dates and holidays everyone sees.</P><Acts><Btn small href="/me/college">Letterhead</Btn><Btn small href="/calendar">Dates</Btn></Acts></Panel></>}</Stack>
+      <Stack>{!!rest.length && <Panel title="With someone else"><Rows>{rest.map((a) => <Row key={a.id} title={a.event.name} detail={a.event.club.name} end={<Tag is="time">{ROLES[a.approver_role]}</Tag>} />)}</Rows></Panel>}{me.data?.campus_role === 'admin' && <><CampusRoles /><Panel title="The college"><P>The letterhead on every letter, and the exam dates and holidays everyone sees.</P><Acts><Btn small href="/letterhead">Letterhead</Btn><Btn small href="/calendar">Dates</Btn></Acts></Panel></>}</Stack>
     </Screen>
   );
 }
