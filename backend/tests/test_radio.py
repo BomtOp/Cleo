@@ -90,3 +90,65 @@ def test_radio_call_presence_and_webrtc_signaling(as_):
 
     # Polling with after=sig_id returns empty
     assert dev("GET", f"/events/{e['id']}/radio/signals?channel=all&after=" + str(sig["id"]), 200) == []
+
+
+def test_a_clip_can_only_be_sound(as_):
+    """A clip served as a web page would run in the listener's browser, signed in as them."""
+    ananya, dev = as_("ananya"), as_("dev")
+    url = f"/events/{_fest(ananya)['id']}/radio/transmit"
+    clip = {"kind": "voice", "duration_ms": 900, "audio_b64": base64.b64encode(b"<script>alert(1)</script>").decode()}
+    assert dev("POST", url, json={**clip, "mime_type": "text/html"}).status_code in (400, 422)
+    dev("POST", url, 201, json={**clip, "mime_type": "audio/mp4"})
+
+
+def test_channels_and_calls_stay_inside_the_event(as_):
+    ananya, dev, zoya = as_("ananya"), as_("dev"), as_("zoya")
+    base = f"/events/{_fest(ananya)['id']}/radio"
+    assert dev("GET", f"{base}?channel=made-up").status_code == 404
+    assert dev("POST", f"{base}/transmit", json={"channel": "made-up", "kind": "code", "text": "Copy that"}).status_code == 404
+    sig = {"channel": "all", "to_user_id": zoya("GET", "/me", 200)["id"], "kind": "offer", "payload": "{}"}
+    assert dev("POST", f"{base}/signal", json=sig).status_code == 403  # a guest isn't on the radio
+    assert dev("POST", f"{base}/signal", json={**sig, "to_user_id": 999999}).status_code in (403, 404)
+
+
+def test_joining_again_skips_the_last_calls_messages(as_):
+    ananya, dev = as_("ananya"), as_("dev")
+    base = f"/events/{_fest(ananya)['id']}/radio"
+    ids = {who: call("GET", "/me", 200)["id"] for who, call in (("ananya", ananya), ("dev", dev))}
+    on = {"channel": "all", "in_call": True}
+    ananya("POST", f"{base}/presence", 200, json=on)
+    assert sorted(dev("POST", f"{base}/presence", 200, json=on)["on_call"]) == sorted(ids.values())
+    ananya("POST", f"{base}/signal", 201, json={"channel": "all", "to_user_id": ids["dev"], "kind": "offer", "payload": "{}"})
+    dev("POST", f"{base}/presence", 200, json={**on, "in_call": False})
+    last = dev("POST", f"{base}/presence", 200, json=on)["last"]
+    assert dev("GET", f"{base}/signals?channel=all&after={last}", 200) == []
+
+
+def test_old_clips_make_room_for_new_ones(as_, monkeypatch):
+    from app.api import radio
+    monkeypatch.setattr(radio, "KEEP_CLIPS", 2)
+    ananya = as_("ananya")
+    base = f"/events/{_fest(ananya)['id']}/radio"
+    clip = {"kind": "voice", "mime_type": "audio/webm", "audio_b64": base64.b64encode(b"sound").decode()}
+    ids = [ananya("POST", f"{base}/transmit", 201, json=clip)["id"] for _ in range(4)]
+    kept = {t["id"]: t["has_audio"] for t in ananya("GET", base, 200)["transmissions"]}
+    assert [kept[i] for i in ids] == [False, False, True, True]
+
+
+def test_the_phone_gets_a_link_to_a_clip_only_for_crew(as_):
+    ananya, zoya = as_("ananya"), as_("zoya")
+    base = f"/events/{_fest(ananya)['id']}/radio"
+    clip = {"channel": "organisers", "kind": "voice", "mime_type": "audio/webm", "audio_b64": base64.b64encode(b"sound").decode()}
+    tx = ananya("POST", f"{base}/transmit", 201, json=clip)["id"]
+    assert zoya("POST", f"/files/radio/{tx}").status_code == 403
+    assert as_("dev")("POST", f"/files/radio/{tx}").status_code == 403
+    assert as_()("GET", ananya("POST", f"/files/radio/{tx}", 200)["path"]).content == b"sound"
+
+
+def test_mistakes_get_a_plain_answer(as_):
+    ananya = as_("ananya")
+    url = f"/events/{_fest(ananya)['id']}/radio/transmit"
+    for bad in ({"kind": "voice"}, {"kind": "voice", "audio_b64": "not base64!"}, {"kind": "text", "text": "  "},
+                {"kind": "voice", "audio_b64": base64.b64encode(b"x" * 800_000).decode()}):
+        r = ananya("POST", url, json=bad)
+        assert r.status_code in (400, 422) and r.json()["message"]
