@@ -6,6 +6,7 @@
     "api": "cd backend && uv run uvicorn app.main:app --reload --port 8000",
     "web": "npm run dev -w web",
     "mobile": "npm run start -w mobile",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test shared/links.test.ts",
     "check": "npm run check -w web && npm run check -w mobile"
   }
 }
