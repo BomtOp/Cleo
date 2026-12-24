@@ -17,9 +17,9 @@ class Photo(Base):
     __tablename__ = "photos"
     id: Mapped[int] = mapped_column(primary_key=True)
     key: Mapped[str] = mapped_column(unique=True)  # unguessable, so the address itself is the permission to look
-    event_id: Mapped[int] = _event()
+    event_id: Mapped[int | None] = _event()  # empty for a person's own photo
     user_id: Mapped[int] = _user()
-    kind: Mapped[str]  # poster | album
+    kind: Mapped[str]  # poster | album | speaker | person
     caption: Mapped[str] = mapped_column(default="")
     width: Mapped[int]
     height: Mapped[int]

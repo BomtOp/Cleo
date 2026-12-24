@@ -110,7 +110,9 @@ def send_email(to: str, n: Notification) -> None:
 
 
 def run_once() -> None:
-    for job in (expire_offers, free_unpaid_seats, spot_no_shows, escalate, push_out, deliver):
+    from .api import calendar, papers
+
+    for job in (papers.chase, calendar.remind, expire_offers, free_unpaid_seats, spot_no_shows, escalate, push_out, deliver):
         with SessionLocal() as db:
             try:
                 job(db)

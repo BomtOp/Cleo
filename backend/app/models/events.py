@@ -28,6 +28,8 @@ class Event(Base):
     # Bumped on every change to tasks or dependencies. A recovery plan built on an older graph is stale.
     graph_version: Mapped[int] = mapped_column(default=1)
     lessons: Mapped[str] = mapped_column(default="")
+    objectives: Mapped[str] = mapped_column(default="", server_default="")
+    previous_id: Mapped[int | None] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"))  # last year's edition
     bring: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default="{}")  # what to carry
     poster: Mapped[str] = mapped_column(default="", server_default="")  # the key of its photo
     price: Mapped[int] = mapped_column(default=0, server_default="0")  # whole rupees; 0 is free

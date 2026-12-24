@@ -8,7 +8,7 @@ from ..core.db import now
 from ..core.errors import conflict, forbidden, invalid
 from ..core.history import ASSIGNMENT_HOLDS, ASSIGNMENT_ON, INCIDENT_CLOSED, TASK_DONE, audit, move, record
 from ..engine.graph import Edge, Node, cycle_if_added, unmet
-from ..models import Assignment, Booking, Event, Incident, RunItem, Task, TaskDependency
+from ..models import Assignment, Booking, Event, Incident, Paper, RunItem, Task, TaskDependency
 from . import crew
 from .notify import tell
 

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .core.db import Base, SessionLocal, now
 from .core.security import hash_password
 from .models import *
+from .seed_office import office
 from .services.pictures import shrink
 
 LOCK = 727001  # advisory lock: only one server seeds at a time
@@ -585,6 +586,7 @@ def build(db: Session) -> None:
     b.campus()
     b.together()
     b.reach()
+    office(b)
     # The runbook is made by the same code an organiser would use.
     from .api.memory import make_runbook
 
@@ -603,6 +605,8 @@ def seed_if_empty() -> None:
             Builder(db).together()
         if not db.scalar(select(Speaker.id).limit(1)) and not db.scalar(select(Question.id).limit(1)):
             Builder(db).reach()
+        if not db.scalar(select(CalendarEntry.id).limit(1)) and not db.scalar(select(Paper.id).limit(1)):
+            office(Builder(db))
         db.commit()
 
 

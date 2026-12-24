@@ -2,7 +2,7 @@
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from ..models import Assignment, Club, ClubMembership, Event, EventClub, EventMember, Task, User
+from ..models import Assignment, Club, ClubMembership, Event, EventClub, EventMember, EventPost, EventTeam, Task, User
 from .db import now
 from .errors import forbidden, not_found
 
@@ -55,6 +55,8 @@ def event_role(db: Session, user: User | None, event: Event) -> str:
     )))
     if on_crew:
         return "crew"
+    if db.scalar(select(exists().where(EventPost.event_id == event.id, EventPost.user_id == user.id))):
+        return "crew"
     in_club = db.scalar(select(exists().where(
         EventClub.event_id == event.id, EventClub.status == "active", ClubMembership.club_id == EventClub.club_id,
         ClubMembership.user_id == user.id, ClubMembership.status == "active",
@@ -81,3 +83,21 @@ def may_approve_recovery(db: Session, user: User, event: Event) -> bool:
         return True
     member = db.get(EventMember, (event.id, user.id))
     return bool(role == "organiser" and member and member.can_approve_until and member.can_approve_until > now())
+
+
+def runs_team(db: Session, user: User, event: Event, team_id: int | None) -> bool:
+    """Organisers run every department. A department's head runs their own and nothing else."""
+    if event_role(db, user, event) in MANAGE:
+        return True
+    if not team_id:
+        return False
+    team = db.get(EventTeam, team_id)
+    return bool(team and team.event_id == event.id and (team.lead_id == user.id or db.scalar(select(exists().where(
+        EventPost.event_id == event.id, EventPost.team_id == team_id, EventPost.user_id == user.id, EventPost.level.in_(("dept_head", "joint_head")))))))
+
+
+def need_team(db: Session, user: User, event_id: int, team_id: int | None) -> Event:
+    event = get_event(db, user, event_id, *INSIDE)
+    if not runs_team(db, user, event, team_id):
+        raise forbidden("Only this event's organisers, or the head of that department, can do that.")
+    return event

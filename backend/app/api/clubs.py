@@ -252,6 +252,8 @@ def member_profile(club_id: int, member_id: int, user: Me, db: DB):
 class NewCommitteeRole(BaseModel):
     title: str = Field(min_length=2, max_length=60)
     responsibilities: str = Field("", max_length=500)
+    department: str = Field("", max_length=60)
+    reports_to_id: int | None = None
     user_id: int
 
 
@@ -262,6 +264,8 @@ def add_committee_role(club_id: int, body: NewCommitteeRole, user: Me, db: DB):
     if not db.scalar(select(ClubMembership.id).where(
             ClubMembership.club_id == club_id, ClubMembership.user_id == body.user_id, ClubMembership.status == "active")):
         raise invalid("They need to be a club member first.")
+    if body.reports_to_id:
+        get_or_404(db, CommitteeRole, body.reports_to_id, "place", committee_id=current.id)
     current.roles.append(CommitteeRole(**body.model_dump()))
     db.commit()
     return {"ok": True}

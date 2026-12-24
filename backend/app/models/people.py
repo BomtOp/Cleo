@@ -1,9 +1,9 @@
 """Identity, clubs and committees."""
 from datetime import date, datetime
 
-from sqlalchemy import ARRAY, CheckConstraint, ForeignKey, Index, String, UniqueConstraint, func
+from sqlalchemy import ARRAY, CheckConstraint, ForeignKey, Index, LargeBinary, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint, Range
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
 from ..core.db import Base
 
@@ -14,6 +14,10 @@ class Institution(Base):
     name: Mapped[str]
     # Events bigger than this also need a campus administrator's approval.
     admin_approval_over: Mapped[int] = mapped_column(default=200)
+    # What goes at the top of official letters.
+    address: Mapped[str] = mapped_column(default="", server_default="")
+    contact: Mapped[str] = mapped_column(default="", server_default="")
+    logo: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
 
 
 class User(Base):
@@ -33,6 +37,13 @@ class User(Base):
     max_hours: Mapped[int] = mapped_column(default=8)
     look: Mapped[dict | None] = mapped_column(JSONB)  # their avatar; empty means Cleo draws one from the id
     handles: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")  # {"instagram": "name"}
+    # Who they are on campus. Phone, email and roll number only show to people they work with.
+    roll_no: Mapped[str] = mapped_column(default="", server_default="")
+    department: Mapped[str] = mapped_column(default="", server_default="")
+    study_year: Mapped[str] = mapped_column(default="", server_default="")
+    phone: Mapped[str] = mapped_column(default="", server_default="")
+    photo: Mapped[str] = mapped_column(default="", server_default="")  # the key of their photo
+    feed_key: Mapped[str] = mapped_column(default="", server_default="")  # opens their calendar feed; a new one closes the old link
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     skills: Mapped[list["UserSkill"]] = relationship(foreign_keys="UserSkill.user_id", cascade="all, delete-orphan")
     availability: Mapped[list["Availability"]] = relationship(cascade="all, delete-orphan")
@@ -104,6 +115,8 @@ class CommitteeRole(Base):
     responsibilities: Mapped[str] = mapped_column(default="")
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     successor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    department: Mapped[str] = mapped_column(default="", server_default="")
+    reports_to_id: Mapped[int | None] = mapped_column(ForeignKey("committee_roles.id", ondelete="SET NULL"))
 
 
 class ClubMembership(Base):

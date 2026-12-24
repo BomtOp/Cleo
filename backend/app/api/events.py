@@ -13,7 +13,7 @@ from ..core.db import now
 from ..core.errors import AppError, conflict, forbidden, invalid, not_found
 from ..core.history import ASSIGNMENT_HOLDS, ASSIGNMENT_ON, INCIDENT_CLOSED, TASK_DONE, audit, move, record
 from ..core.idempotency import Key, once
-from ..core.permissions import INSIDE, MANAGE, PUBLIC, club_role, event_role, get_event, may_approve_recovery, need_club
+from ..core.permissions import INSIDE, MANAGE, PUBLIC, club_role, event_role, get_event, may_approve_recovery, need_club, need_team, runs_team
 from ..core.security import DB, MaybeMe, Me
 from ..engine import blueprint, schedule
 from ..engine.graph import blast_radius, critical_path
@@ -173,7 +173,7 @@ def event_detail(event_id: int, user: Me, db: DB):
     approvals = db.scalars(select(Approval).where(Approval.event_id == e.id).order_by(Approval.round, Approval.step)).all()
     who = names(db, [a.decided_by for a in approvals])
     return out | {
-        "graph_version": e.graph_version, "lessons": e.lessons,
+        "graph_version": e.graph_version, "lessons": e.lessons, "objectives": e.objectives, "previous_id": e.previous_id,
         "can_approve_recovery": may_approve_recovery(db, user, e),
         "members": [{"user_id": m.user_id, "name": m.user.name, "role": m.role,
                      "can_approve_until": m.can_approve_until} for m in members],
@@ -189,12 +189,18 @@ class EditEvent(BaseModel):
     price: int | None = Field(None, ge=0, le=10_000)  # only for tickets taken from now on
     registration_open: bool | None = None
     lessons: str | None = Field(None, max_length=5000)
+    objectives: str | None = Field(None, max_length=2000)
+    previous_id: int | None = None  # the edition before this one
     bring: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(None, max_length=20)
 
 
 @router.patch("/{event_id}")
 def edit_event(event_id: int, body: EditEvent, user: Me, db: DB):
     e = planning.lock_event(db, get_event(db, user, event_id, *MANAGE))
+    if body.previous_id:
+        get_or_404(db, Event, body.previous_id, "event", club_id=e.club_id)
+        if body.previous_id == e.id:
+            raise invalid("An event can't be its own earlier edition.")
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(e, k, v)
     db.flush()
@@ -412,7 +418,7 @@ def _check_task(db, e: Event, body: TaskIn) -> None:
 
 @router.post("/{event_id}/tasks", status_code=201)
 def add_task(event_id: int, body: TaskIn, user: Me, db: DB, key: Key = None):
-    e = get_event(db, user, event_id, *MANAGE)
+    e = need_team(db, user, event_id, body.team_id)
     _check_task(db, e, body)
 
     def work():
@@ -463,7 +469,7 @@ class TaskStatus(BaseModel):
 def set_task_status(event_id: int, task_id: int, body: TaskStatus, user: Me, db: DB, key: Key = None):
     e = get_event(db, user, event_id, *INSIDE)
     t = get_or_404(db, Task, task_id, "task", event_id=e.id)
-    manager = event_role(db, user, e) in MANAGE
+    manager = runs_team(db, user, e, t.team_id)
 
     def work():
         planning.change_status(db, e, t, body.to, actor_id=user.id, manager=manager, reason=body.reason)
@@ -546,8 +552,8 @@ def crew_board(event_id: int, user: Me, db: DB):
 
 @router.get("/{event_id}/tasks/{task_id}/candidates")
 def task_candidates(event_id: int, task_id: int, user: Me, db: DB):
-    e = get_event(db, user, event_id, *MANAGE)
-    t = get_or_404(db, Task, task_id, "task", event_id=e.id)
+    t = get_or_404(db, Task, task_id, "task", event_id=event_id)
+    e = need_team(db, user, event_id, t.team_id)
     can, cannot = crew.candidates(db, e, t)
     return {
         "can": [{"user_id": m.person.id, "name": m.person.name, "reasons": m.reasons} for m in can],
@@ -562,8 +568,8 @@ class Offer(BaseModel):
 
 @router.post("/{event_id}/tasks/{task_id}/offers", status_code=201)
 def send_offer(event_id: int, task_id: int, body: Offer, user: Me, db: DB, key: Key = None):
-    e = get_event(db, user, event_id, *MANAGE)
-    t = get_or_404(db, Task, task_id, "task", event_id=e.id)
+    t = get_or_404(db, Task, task_id, "task", event_id=event_id)
+    e = need_team(db, user, event_id, t.team_id)
 
     def work():
         a = crew.offer(db, e, t, body.user_id, actor_id=user.id, override=body.override_reason)
