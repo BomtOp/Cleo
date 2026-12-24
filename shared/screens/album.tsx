@@ -16,15 +16,16 @@ export default function AlbumPage() {
   const event = useEvent(id);
   const read = useApi<Album>(`/events/${id}/album`, 20000);
   const [chosen, setChosen] = useState<number | null>(null);
-  const [show, setShow] = useState({ album: '', category: '', kind: '' });
+  const [show, setShow] = useState({ album: '', category: '', kind: '', by: '' });
   const [many, setMany] = useState(PAGE);
   const { act, error, busy } = useAct();
   const a = read.data;
-  const list = a?.photos.filter((p) => (!show.album || p.album_id === Number(show.album)) && (!show.category || p.category === show.category)
+  const list = a?.photos.filter((p) => (!show.album || p.album_id === Number(show.album)) && (!show.category || p.category === show.category) && (!show.by || p.by === show.by)
     && (!show.kind || (show.kind === 'best' ? p.featured : show.kind === 'videos' ? !!p.clip : show.kind === 'mine' ? p.mine : p.state === show.kind))) ?? [];
   const at = list.findIndex((p) => p.id === chosen);
   const p = list[at];
   const mark = (kind: 'love' | 'report', on: boolean, said?: string) => act(() => api.post(`/photos/${p!.id}/mark`, { kind, on }), said);
+  const people = [...new Set(a?.photos.map((x) => x.by))].sort();
   const cats = a ? Object.entries(a.categories).filter(([k]) => a.photos.some((x) => x.category === k)) : [];
   const pick = (next: Partial<typeof show>) => { setShow({ ...show, ...next }); setMany(PAGE); setChosen(null); };
   const queue = a?.can_manage ? a.photos.filter((x) => x.state === 'waiting').length : 0;
@@ -54,6 +55,7 @@ export default function AlbumPage() {
           <Panel title="Through everyone's eyes">
             {a.photos.length > 3 && <Pair><Field label="What" value={show.category} set={(category) => pick({ category })} options={[['', 'Everything'], ...cats]} />
               <Field label="Show" value={show.kind} set={(kind) => pick({ kind })} options={[['', 'All'], ['best', 'The best'], ['videos', 'Videos'], ['mine', 'Mine'], ...(a.can_manage ? [['waiting', 'Waiting'], ['rejected', 'Turned down']] as [string, string][] : [])]} /></Pair>}
+            {people.length > 1 && <Field label="Taken by" value={show.by} set={(by) => pick({ by })} options={[['', 'Anyone'], ...people.map((x): [string, string] => [x, x])]} />}
             {!!a.albums.length && <Field label="Album" value={show.album} set={(album) => pick({ album })} options={[['', 'All albums'], ...a.albums.map((x): [number, string] => [x.id, x.name])]} />}
             {list.length ? <Snaps list={list.slice(0, many)} open={setChosen} /> : a.photos.length ? <None>None like that.</None> : <Good>Nothing here yet. The first photo is yours to take.</Good>}
             <Acts>{list.length > many && <Btn small onClick={() => setMany(many + PAGE)}>Show more</Btn>}{!!show.album && !!list.length && <Btn small busy={busy} onClick={() => act(() => download('album', Number(show.album)))}>Download this album</Btn>}</Acts>
