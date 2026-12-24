@@ -97,6 +97,8 @@ export function useBuzz(): { on: boolean; ask: () => void } | null {
   };
 }
 
+export const clipUrl = (key: string) => `/api/clips/${key}`;
+
 /** Save a file from Cleo: a letter, a report, a bill. The backend gives a link that lasts ten minutes. */
 export async function download(kind: string, id: number) {
   const { path } = await api.post<{ path: string }>(`/files/${kind}/${id}`);

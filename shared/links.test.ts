@@ -6,7 +6,7 @@ import { clubSections, eventSections, mySections, type Section, TABS, wayfind } 
 const ROLES = ['lead', 'organiser', 'faculty', 'crew', 'guest'];
 const fest = (my_role: string) => ({ id: 7, name: 'Fest', my_role });
 const all = (list: Section[]) => list.flatMap((s) => s.pages.map(([name, href]) => ({ section: s.name, name, href })));
-const sets = [...ROLES.map((r) => eventSections(fest(r))), clubSections({ id: 7, name: 'Club', my_role: 'president' }), mySections(true), mySections(false)];
+const sets = [...ROLES.map((r) => eventSections(fest(r))), eventSections({ ...fest('crew'), runs: ['photos', 'guests', 'sponsors', 'money', 'kit'] }), clubSections({ id: 7, name: 'Club', my_role: 'president' }), mySections(true), mySections(false)];
 
 test('every link has a page in the website and the phone app', () => {
   for (const { href } of [...sets.flatMap(all), ...TABS.map(([, , href]) => ({ href }))]) {

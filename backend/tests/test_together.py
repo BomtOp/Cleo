@@ -55,13 +55,13 @@ def test_album_is_for_people_with_a_ticket(as_):
     zoya("GET", "/events/5/album", 404)  # the photo walk isn't approved yet
     mine = zoya("GET", f"{FEST}/album", 200)["photos"][0]
     assert mine["mine"] and "reports" not in mine
-    as_("nikhil")("DELETE", f"/photos/{mine['id']}", 403)
+    as_("nikhil")("DELETE", f"/photos/{mine['id']}", 404)  # still waiting for the media team, so nobody else knows it's there
     zoya("DELETE", f"/photos/{mine['id']}", 200)
 
 
 def test_three_reports_hide_a_photo_until_an_organiser_looks(as_):
     ananya, sara = as_("ananya"), as_("sara")
-    pid = sara("GET", f"{FEST}/album", 200)["photos"][0]["id"]
+    pid = next(p["id"] for p in sara("GET", f"{FEST}/album", 200)["photos"] if p["state"] == "approved")
     for who in ("nikhil", "sara", "neha"):
         for _ in range(2 if who == "nikhil" else 1):  # reporting twice counts once
             as_(who)("POST", f"/photos/{pid}/mark", 200, json={"kind": "report"})

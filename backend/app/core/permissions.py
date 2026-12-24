@@ -103,6 +103,16 @@ def may_run(db: Session, user: User, event: Event, area: str) -> bool:
     return any(runs_team(db, user, event, t) for t in db.scalars(select(EventTeam.id).where(EventTeam.event_id == event.id, EventTeam.looks_after == area)))
 
 
+def areas_run(db: Session, user: User | None, event: Event, role: str) -> list[str]:
+    """The parts of an event this person manages, so the menus can show them."""
+    if role in MANAGE:
+        return ["photos", "guests", "sponsors", "money", "kit"]
+    if user is None:
+        return []
+    rows = db.execute(select(EventTeam.id, EventTeam.looks_after).where(EventTeam.event_id == event.id, EventTeam.looks_after != ""))
+    return sorted({area for team, area in rows if runs_team(db, user, event, team)})
+
+
 def need_area(db: Session, user: User, event_id: int, area: str, *, look: bool = False) -> Event:
     """`look` also lets faculty read."""
     event = get_event(db, user, event_id)

@@ -1,6 +1,7 @@
 'use client';
 import { away, first, type Shift, type ShiftNote, status, time, timeFull, when } from '@cleo/shared';
 import { useState } from 'react';
+import { MyGuests } from '../parts/my-guests';
 import { PeopleSearch } from '../parts/people-search';
 import { Swipe } from '@/components/swipe';
 import { Person, Screen, Set } from '@/components/screen';
@@ -27,6 +28,7 @@ export default function MyShifts() {
         {swaps.data?.map((s) => <Panel key={s.id} title={`${first(s.from)} asks for a swap`}><Big>{s.task}, {time(s.starts_at)} to {timeFull(s.ends_at)}.</Big>{s.reason && <P>“{s.reason}”</P>}<Small>An organiser has the last word.</Small><Oops>{error}</Oops>
           <Acts><Btn small busy={busy} onClick={() => act(() => api.post(`/swaps/${s.id}/answer`, { accept: false }), `${first(s.from)} keeps it`)}>Can't</Btn><Btn go={!offers.length} busy={busy} onClick={() => act(() => api.post(`/swaps/${s.id}/answer`, { accept: true }), 'Thanks. Waiting for an organiser')}>I'll take it</Btn></Acts></Panel>)}
         {[...now, ...later].map((s) => <Mine key={s.id} s={s} go={!offers.length && !swaps.data?.length && s === next} />)}
+        <MyGuests />
         {!all.length && !swaps.data?.length && <Panel><Big>Say when you're free and what you're good at. Organisers will ask you.</Big><Acts><Btn go href="/me/profile">Set my hours</Btn></Acts></Panel>}
       </Stack>
     </Screen>

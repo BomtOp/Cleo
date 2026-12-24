@@ -1,5 +1,5 @@
 /** Posters, photos, chat and the playful parts. Same names and props as the website's. */
-import { type Alert, away, CLEO, clubColour, date, first, INK, type Look, lookFor, type Mood, person, type PosterOf, posterArt, type Snap, type Stamp, timeFull, tokens } from '@cleo/shared';
+import { type Alert, away, CLEO, clubColour, date, first, INK, type Look, lookFor, type Mood, person, type Pic, type PosterOf, posterArt, type Stamp, timeFull, tokens } from '@cleo/shared';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -7,7 +7,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { Children, type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { photoUrl, toast } from '@/lib/data';
+import { clipUrl, photoUrl, site, toast } from '@/lib/data';
+import { SvgXml } from 'react-native-svg';
 import { open } from '@/lib/route';
 import { isCalm } from '@/lib/spring';
 import { Btn, Face, fig, Figure, LOUD, Mark, s, Svg } from './ui';
@@ -99,16 +100,47 @@ export function Preview({ data, alt }: { data: string; alt: string }) {
   useEffect(() => Image.getSize(data, (w, h) => setRatio(w / h), () => {}), [data]);
   return <Whole uri={data} alt={alt} ratio={ratio} />;
 }
-export function Snaps({ list, open: show }: { list: Snap[]; open: (id: number) => void }) {
+/** A short video. The backend draws its cover, because a phone can't take a still from one without another library. */
+export function PickClip({ children, go, busy, pick }: { children: ReactNode; go?: boolean; busy?: boolean; pick: (clip: string, still: string) => void }) {
+  const [working, setWorking] = useState(false);
+  const choose = async () => {
+    setWorking(true);
+    try {
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: 40 });
+      if (r.canceled) return;
+      const f = r.assets[0];
+      if ((f.fileSize ?? 0) > 8 * 1024 * 1024) return toast('That video is too big. Try one under 8 MB, about half a minute');
+      const data = f.uri.startsWith('data:') ? f.uri : await new File(f.uri).base64();
+      if (data.length > (8 * 1024 * 1024 * 4) / 3 + 100) return toast('That video is too big. Try one under 8 MB, about half a minute');
+      pick(data, '');
+    } catch {
+      toast("Couldn't read that file");
+    } finally {
+      setWorking(false);
+    }
+  };
+  return <Btn go={go} busy={busy || working} onClick={choose}>{children}</Btn>;
+}
+/** `on` marks the ones that are ticked. */
+export function Snaps({ list, open: show, on }: { list: Pic[]; open: (id: number) => void; on?: number[] }) {
   const { width } = useWindowDimensions();
   const w = (Math.min(width, 640) - 40 - 43 - 18) / 2;
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18, paddingVertical: 6 }}>{list.map((p, i) => (
-    <Pressable key={p.id} onPress={() => show(p.id)} accessibilityRole="button" accessibilityLabel={`Photo by ${p.by}${p.caption ? `: ${p.caption}` : ''}`} style={{ width: w, transform: [{ rotate: `${[-2, 1.5, -1, 2.2, 0.8, -1.8][i % 6]}deg` }] }}>
-      <Shade r={6} by={3} /><View style={st.snap}><Image source={{ uri: photoUrl(p.key, true) }} style={{ width: '100%', aspectRatio: 1, borderWidth: 2, borderColor: INK, borderRadius: 3, opacity: p.hidden ? 0.3 : 1 }} /><Text style={[s.tag, { paddingTop: 6 }]} numberOfLines={1}>{p.caption || first(p.by)}</Text></View>
-      {!!p.loves && <View style={[st.love, p.loved && { backgroundColor: c.trouble }]}><Text style={{ fontFamily: fig(800), fontSize: 13, color: INK }}>♥ {p.loves}</Text></View>}
+    <Pressable key={p.id} onPress={() => show(p.id)} accessibilityRole="button" accessibilityState={on ? { selected: on.includes(p.id) } : undefined} accessibilityLabel={`${p.clip ? 'Video' : 'Photo'} by ${p.by}${p.caption ? `: ${p.caption}` : ''}`} style={{ width: w, transform: [{ rotate: `${[-2, 1.5, -1, 2.2, 0.8, -1.8][i % 6]}deg` }] }}>
+      <Shade r={6} by={3} /><View style={[st.snap, on?.includes(p.id) && { backgroundColor: c.lead }]}><Image source={{ uri: photoUrl(p.key, true) }} style={{ width: '100%', aspectRatio: 1, borderWidth: 2, borderColor: INK, borderRadius: 3, opacity: p.hidden || p.state === 'rejected' ? 0.3 : 1 }} /><Text style={[s.tag, { paddingTop: 6 }]} numberOfLines={1}>{p.clip ? '▶ ' : ''}{p.caption || first(p.by)}</Text></View>
+      {p.state === 'waiting' ? <View style={st.love}><Text style={{ fontFamily: fig(800), fontSize: 13, color: INK }}>Waiting</Text></View> : !!p.loves && <View style={[st.love, p.loved && { backgroundColor: c.trouble }]}><Text style={{ fontFamily: fig(800), fontSize: 13, color: INK }}>♥ {p.loves}</Text></View>}
     </Pressable>))}</View>;
 }
-export const BigSnap = ({ p }: { p: Snap }) => <Whole uri={photoUrl(p.key)} alt={p.caption || `Photo by ${p.by}`} ratio={p.width / p.height} />;
+export const BigSnap = ({ p }: { p: Pic }) => <><Whole uri={photoUrl(p.key)} alt={p.caption || `Photo by ${p.by}`} ratio={p.width / p.height} />{!!p.clip && <Btn onClick={() => { Linking.openURL(clipUrl(p.key)).catch(() => toast("Can't open the video")); }}>▶ Play the video</Btn>}</>;
+/** A company's logo, or its name until there is one. */
+export const Logo = ({ photo, name }: { photo: string; name: string }) => <View style={st.logo}>{photo ? <Image source={{ uri: photoUrl(photo, true) }} accessibilityLabel={name} accessible resizeMode="contain" style={{ width: 120, height: 56 }} /> : <Text style={s.bold}>{name}</Text>}</View>;
+export const Logos = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingVertical: 4 }}>{children}</View>;
+/** A code that opens one of Cleo's own pages, to print or show. */
+export function PageCode({ path, label }: { path: string; label: string }) {
+  const [xml, setXml] = useState('');
+  useEffect(() => { fetch(`${site()}/api/qr.svg?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? r.text() : '')).then((t) => setXml(t.slice(Math.max(0, t.indexOf('<svg')))), () => {}); }, [path]);
+  return <View style={{ alignItems: 'center', gap: 8, marginVertical: 8 }} accessible accessibilityLabel={`QR code for ${label}`}><View style={s.qr}>{xml ? <SvgXml xml={xml} width={200} height={200} /> : null}</View><Text style={s.tag}>{label}</Text></View>;
+}
 
 /* ---- chat ---- */
 /** The conversation, kept scrolled to the newest message unless someone is reading back. */
@@ -209,6 +241,7 @@ const st = StyleSheet.create({
   call: { minHeight: 44, justifyContent: 'center', borderWidth: 3, borderColor: INK, borderRadius: 16, backgroundColor: '#fff', paddingHorizontal: 12 },
   tick: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: INK, borderRadius: 10, backgroundColor: '#fff' },
   whole: { width: '100%', maxHeight: 520, borderWidth: 3.5, borderColor: INK, borderRadius: 18, backgroundColor: c.paper, marginBottom: 10 },
+  logo: { borderWidth: 2, borderColor: INK, borderRadius: 12, backgroundColor: '#fff', padding: 10, minHeight: 60, alignItems: 'center', justifyContent: 'center' },
   snap: { backgroundColor: '#fff', borderWidth: 2.5, borderColor: INK, borderRadius: 6, padding: 7 },
   love: { position: 'absolute', right: -6, top: -8, backgroundColor: '#fff', borderWidth: 2, borderColor: INK, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2 },
   said: { marginTop: 3, backgroundColor: '#fff', borderWidth: 2.5, borderColor: INK, borderRadius: 18, borderTopLeftRadius: 4, paddingHorizontal: 14, paddingVertical: 9 },

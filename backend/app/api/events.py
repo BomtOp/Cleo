@@ -13,7 +13,7 @@ from ..core.db import now
 from ..core.errors import AppError, conflict, forbidden, invalid, not_found
 from ..core.history import ASSIGNMENT_HOLDS, ASSIGNMENT_ON, INCIDENT_CLOSED, TASK_DONE, audit, move, record
 from ..core.idempotency import Key, once
-from ..core.permissions import INSIDE, MANAGE, PUBLIC, club_role, event_role, get_event, may_approve_recovery, need_club, need_team, runs_team
+from ..core.permissions import areas_run, INSIDE, MANAGE, PUBLIC, club_role, event_role, get_event, may_approve_recovery, need_club, need_team, runs_team
 from ..core.security import DB, MaybeMe, Me
 from ..engine import blueprint, schedule
 from ..engine.graph import blast_radius, critical_path
@@ -62,12 +62,13 @@ def event_out(db, e: Event, user: User | None) -> dict:
     mine = db.scalar(select(Registration.status).where(
         Registration.event_id == e.id, Registration.user_id == user.id)) if user else None
     club = db.get(Club, e.club_id)
+    role = event_role(db, user, e)
     return {
         "id": e.id, "name": e.name, "slug": e.slug, "summary": e.summary, "status": e.status, "starts_at": e.starts_at,
         "ends_at": e.ends_at, "capacity": e.capacity, "going": going, "registration_open": e.registration_open,
         "club": {"id": club.id, "name": club.name, "colour": club.colour}, "my_registration": mine, "poster": e.poster, "bring": e.bring,
         "price": e.price, "seats_left": max(0, e.capacity - tickets.taken(db, e.id)), "ideas_open": e.ideas_open, "rating": rating(db, Review.event_id == e.id),
-        "my_role": event_role(db, user, e),
+        "my_role": role, "runs": areas_run(db, user, e, role),
     }
 
 

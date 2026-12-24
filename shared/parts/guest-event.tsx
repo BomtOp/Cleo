@@ -1,8 +1,8 @@
 'use client';
 import { type Alert, away, date, type Fun, plural, type PublicEvent, rupees, type TaskOpen, type Ticket, time, timeFull } from '@cleo/shared';
-import { Alarms, CheerBtn, Poster, Stamps, Stars } from '@/components/fun';
+import { Alarms, CheerBtn, Logo, Logos, OutLink, Poster, Stamps, Stars } from '@/components/fun';
 import { Screen } from '@/components/screen';
-import { Acts, B, Big, Br, Btn, Good, None, Oops, P, Panel, Row, Rows, Small, Stack, TextBtn, TextLink, Time } from '@/components/ui';
+import { Acts, B, Big, Br, Btn, Good, Links, None, Oops, P, Panel, Row, Rows, Small, Stack, TextBtn, TextLink, Time } from '@/components/ui';
 import { api, toast, useAct, useApi, useMe } from '@/lib/data';
 import { useGo } from '@/lib/route';
 import { AskCleo } from './ask-cleo';
@@ -22,6 +22,7 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
   const fun = useApi<Fun>(id ? `/events/${id}/fun` : null, 15000);
   // Signed in, people also see the messages meant for their group.
   const alerts = useApi<Alert[]>(id ? `/events/${id}/alerts` : null, 15000);
+  const thanks = useApi<{ id: number; name: string; logo: string; link: string }[]>(`/public/events/${slug}/thanks`).data;
   const { act, error, busy } = useAct();
   const go = useGo();
   const me = useMe();
@@ -58,6 +59,7 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
             {!!p.reviews.length && <ReviewList list={p.reviews} club={p.club} />}{id && <Acts><Btn go={inside} href={`/events/${id}/reviews`}>{inside ? 'Rate it' : 'Read the reviews'}</Btn></Acts>}</Panel>}
           {id && p.ideas_open && <Panel title="Swipe to decide"><Big>What should happen here? Swipe on ideas and add your own.</Big><Acts><Btn href={`/events/${id}/ideas`}>Open the box</Btn></Acts></Panel>}
           {!!p.speakers.length && <Panel title="Who's coming"><SpeakerRows list={p.speakers} /></Panel>}
+          {!!thanks?.length && <Panel title="Thanks to"><Logos>{thanks.map((t) => <Logo key={t.id} photo={t.logo} name={t.name} />)}</Logos>{thanks.some((t) => t.link) && <Links>{thanks.filter((t) => t.link).map((t) => <OutLink key={t.id} href={t.link}>{t.name}</OutLink>)}</Links>}</Panel>}
           <Panel title="What's happening">{p.schedule.length ? <Timetable list={p.schedule} /> : <None>{p.status === 'closed' ? 'No programme was kept for this one.' : "The programme isn't out yet."}</None>}</Panel>
           {!over && !id && <Panel title="Ask Cleo"><AskCleo slug={slug} name={p.name} /></Panel>}
           {!over && id && <Panel title="Got a question?"><P>Food, dress code, how to get there. Cleo answers straight away.</P><Acts><Btn href={`/events/${id}/ask`}>Ask Cleo</Btn></Acts></Panel>}

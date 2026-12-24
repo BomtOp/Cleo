@@ -45,6 +45,8 @@ const OTHER: Record<string, [Status, string]> = {
   done: ['ok', 'Done'], ok: ['ok', 'Working'], out_of_service: ['bad', 'Broken'], open: ['time', 'Open'], happened: ['bad', 'Happened'],
   pending: ['time', 'Waiting'], held: ['time', 'Waiting for payment'], paid: ['ok', 'Paid'], refunded: ['time', 'Given back'], granted: ['ok', 'Got it'], waiting: ['time', 'Waiting'], denied: ['bad', 'Turned down'], planned: ['ok', "It's happening"], no: ['bad', 'Not this time'], skipped: ['time', 'Skipped'], todo: ['time', 'To do'], doing: ['time', 'Doing'], declined: ['bad', 'Said no'],
   accepted: ['ok', 'Said yes'], shortlisted: ['time', 'Shortlisted'], interview: ['time', 'Interview'], applied: ['time', 'New'],
+  worn: ['time', 'Worn'], new: ['ok', 'New'], good: ['ok', 'Good'], damaged: ['bad', 'Damaged'], missing: ['bad', 'Missing'], repair: ['time', 'Being repaired'],
+  idea: ['time', 'To ask'], proposed: ['time', 'Asked'], agreed: ['ok', 'Agreed'], not_asked: ['time', 'Not invited'], invited: ['time', 'Invited'], yes: ['ok', 'Coming'],
   awaiting_approval: ['time', 'Waiting for you'], failed: ['bad', "Didn't work"], stale: ['time', 'Out of date'], closed: ['ok', 'Closed'],
 };
 const PAPER: Record<string, [Status, string]> = {
@@ -64,4 +66,9 @@ export const ROLES: Record<string, string> = {
   president: 'President', lead: 'Lead', member: 'Member', organiser: 'Organiser', crew: 'Crew', faculty: 'Faculty', admin: 'Campus office', student: 'Student', guest: 'Guest',
 };
 
+/** What money is for. */
+export const COSTS: Record<string, string> = { venue: 'Venue', food: 'Food', stage: 'Stage and sound', prizes: 'Prizes', travel: 'Travel', printing: 'Printing', guests: 'Guests', kit: 'Equipment', sponsors: 'Sponsors', tickets: 'Tickets', grant: 'Grant', other: 'Something else' };
+export const CERTS: Record<string, string> = { volunteer: 'Volunteer', committee: 'Organising committee', taking_part: 'Took part', winner: 'Winner' };
+/** What kind of kit it is. Cleo swaps like for like when something breaks. */
+export const KIT: [string, string][] = [['projector', 'Projector'], ['sound_system', 'Sound system'], ['microphone', 'Microphone'], ['camera_kit', 'Camera kit'], ['laptop', 'Laptop'], ['lights', 'Lights'], ['furniture', 'Furniture'], ['other', 'Something else']];
 export const GUESTS: Record<string, string> = { chief_guest: 'Chief guest', speaker: 'Speaker', performer: 'Performer', judge: 'Judge', host: 'Host' };

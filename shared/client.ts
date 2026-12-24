@@ -102,7 +102,7 @@ export function makeHooks(api: Api, keep?: (path: string, data: unknown) => void
     useEffect(() => {
       if (saved.current) saved.current = running.current = false;
     });
-    const act = useCallback(async <T,>(work: (key: string) => Promise<T>, done?: string | ((r: T) => void)): Promise<T | undefined> => {
+    const act = useCallback(async <T,>(work: (key: string) => Promise<T>, done?: string | ((r: T) => unknown)): Promise<T | undefined> => {
       if (running.current) return;
       running.current = true;
       const mine = ++latest.current;
@@ -114,8 +114,10 @@ export function makeHooks(api: Api, keep?: (path: string, data: unknown) => void
         saved.current = true;
         await refresh();
         if ((result as Partial<Queued> | undefined)?.queued) toast(QUEUED);
-        else if (typeof done === 'string') toast(done);
-        else done?.(result);
+        else {
+          const said = typeof done === 'function' ? done(result) : done; // `done` may do something, say something, or both
+          if (typeof said === 'string') toast(said);
+        }
         return result;
       } catch (e) {
         // After a lost connection keep the key: the first try may have worked.

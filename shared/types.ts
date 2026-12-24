@@ -7,7 +7,7 @@ export type Me = {
 };
 export type EventOut = {
   id: number; name: string; slug: string; summary: string; status: string; starts_at: string; ends_at: string; capacity: number;
-  going: number; registration_open: boolean; club: { id: number; name: string; colour: string }; my_registration: string | null; my_role: Role;
+  going: number; registration_open: boolean; club: { id: number; name: string; colour: string }; my_registration: string | null; my_role: Role; runs: string[];
   poster: string; bring: string[]; price: number; seats_left: number; ideas_open: boolean; rating: Rating;
 };
 export type EventDetail = EventOut & {
@@ -109,6 +109,10 @@ export type Profile = {
 };
 export type Passport = {
   name: string; code: string; user_id: number; hours: number; events: number; verified_skills: string[];
+  certificates: { event: string; kind: string; detail: string; hours: number; code: string; issued_at: string }[];
+  posts: { title: string; event: string; responsibilities: string; starts_at: string }[];
+  /** Shifts they turned up to. Left out of the shared page. */
+  attendance: { came: number; all: number } | null;
   work: { title: string; criticality: string; team: string | null; event: string; starts_at: string; ends_at: string; checked_in: boolean }[];
 };
 /** A job someone could pick up themselves, or why they can't. */
@@ -129,8 +133,14 @@ export type PublicEvent = PosterOf & {
 export type Snap = {
   id: number; key: string; caption: string; width: number; height: number; by: string; user_id: number; mine: boolean; created_at: string;
   loves: number; loved: boolean; reported: boolean; hidden?: boolean; reports?: number;
+  added_by: string; album_id: number | null; category: string; state: 'waiting' | 'approved' | 'rejected'; featured: boolean; agreed: boolean;
+  /** What kind of video it is. Empty for a photo. */
+  clip: string;
 };
-export type Album = { can_add: boolean; can_manage: boolean; photos: Snap[] };
+/** The least a picture needs to be shown. */
+export type Pic = Pick<Snap, 'id' | 'key' | 'caption' | 'by' | 'width' | 'height' | 'clip'> & Partial<Pick<Snap, 'hidden' | 'loves' | 'loved' | 'state' | 'featured'>>;
+export type Album = { can_add: boolean; can_manage: boolean; checked: boolean; categories: Record<string, string>; photos: Snap[];
+  albums: { id: number; name: string; category: string; note: string; is_public: boolean; code: string }[] };
 export type Message = {
   id: number; text: string; is_check: boolean; created_at: string; mine: boolean; user: { id: number; name: string; organiser: boolean };
   answers: { id: number; name: string; ok: boolean }[];

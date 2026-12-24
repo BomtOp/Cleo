@@ -135,6 +135,8 @@ export function ring(n: { title: string; link: string }) {
 /** Messages show inside the app while it's open. There's no push when it's closed, so there's nothing to ask for. */
 export const useBuzz = (): { on: boolean; ask: () => void } | null => null;
 
+export const clipUrl = (key: string) => `${site()}/api/clips/${key}`;
+
 /** Files open in the phone's own browser, which saves or shows them. The link lasts ten minutes. */
 export async function download(kind: string, id: number) {
   const { path } = await api.post<{ path: string }>(`/files/${kind}/${id}`);

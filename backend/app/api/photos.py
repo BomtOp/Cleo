@@ -114,7 +114,7 @@ def album(event_id: int, user: Me, db: DB):
     q = select(Photo).where(Photo.event_id == e.id, Photo.kind == "album")
     if not manage:
         q = q.where(~Photo.hidden, or_(Photo.state == "approved", Photo.user_id == user.id))
-    rows = db.scalars(q.order_by(Photo.featured.desc(), Photo.id.desc())).all()
+    rows = db.scalars(q.order_by(Photo.id.desc())).all()
     marks = db.execute(select(PhotoMark.photo_id, PhotoMark.kind, func.count(), func.bool_or(PhotoMark.user_id == user.id)).where(
         PhotoMark.photo_id.in_([p.id for p in rows])).group_by(PhotoMark.photo_id, PhotoMark.kind)).all()
     by = {(m[0], m[1]): (m[2], m[3]) for m in marks}

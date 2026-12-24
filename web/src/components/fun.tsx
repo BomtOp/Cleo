@@ -1,8 +1,8 @@
 'use client';
-import { type Alert, away, CLEO, date, first, type Look, lookFor, type Mood, person, type PosterOf, posterArt, type Snap, type Stamp, timeFull } from '@cleo/shared';
+import { type Alert, away, CLEO, date, first, type Look, lookFor, type Mood, person, type Pic, type PosterOf, posterArt, type Stamp, timeFull } from '@cleo/shared';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { photoUrl, toast } from '@/lib/data';
+import { clipUrl, photoUrl, toast } from '@/lib/data';
 import { isCalm } from '@/lib/spring';
 import { Face, Mark } from './ui';
 
@@ -76,14 +76,60 @@ export function PickFile({ children, go, busy, pick }: { children: ReactNode; go
 }
 // eslint-disable-next-line @next/next/no-img-element
 export const Preview = ({ data, alt }: { data: string; alt: string }) => <img className="preview" src={data} alt={alt} />;
-export function Snaps({ list, open }: { list: Snap[]; open: (id: number) => void }) {
-  return <ul className="snaps">{list.map((p, i) => <li key={p.id} style={{ '--tilt': `${[-2, 1.5, -1, 2.2, 0.8, -1.8][i % 6]}deg` } as React.CSSProperties}><button type="button" onClick={() => open(p.id)} aria-label={`Photo by ${p.by}${p.caption ? `: ${p.caption}` : ''}`}>
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={photoUrl(p.key, true)} alt="" loading="lazy" style={{ aspectRatio: '1' }} className={p.hidden ? 'gone' : ''} />
-    <span>{p.caption || first(p.by)}</span>{!!p.loves && <i className={p.loved ? 'loved' : ''}>♥ {p.loves}</i>}</button></li>)}</ul>;
+/** A short video, with a still from it for the cover. */
+export function PickClip({ children, go, busy, pick }: { children: ReactNode; go?: boolean; busy?: boolean; pick: (clip: string, still: string) => void }) {
+  const [working, setWorking] = useState(false);
+  const read = async (file: File) => {
+    if (file.size > 8 * 1024 * 1024) return toast('That video is too big. Try one under 8 MB, about half a minute');
+    setWorking(true);
+    const clip = await new Promise<string>((yes, no) => { const r = new FileReader(); r.onload = () => yes(String(r.result)); r.onerror = no; r.readAsDataURL(file); }).catch(() => '');
+    setWorking(false);
+    if (!clip) return toast("Couldn't read that file");
+    pick(clip, await still(file));
+  };
+  return <label className={`btn pickphoto ${go ? 'go' : ''}`} aria-busy={busy || working}>{children}
+    <input type="file" accept="video/mp4,video/webm,video/quicktime" disabled={busy || working} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) read(file); }} /></label>;
 }
+/** One frame of a video as a picture. Empty when the browser can't play it; the backend then draws a cover. */
+function still(file: File): Promise<string> {
+  return new Promise((done) => {
+    const v = document.createElement('video');
+    const end = (picture: string) => { clearTimeout(timer); URL.revokeObjectURL(v.src); done(picture); };
+    const timer = setTimeout(() => end(''), 5000);
+    v.muted = true;
+    v.preload = 'auto';
+    v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 0) / 2); };
+    v.onseeked = () => {
+      const canvas = document.createElement('canvas');
+      const by = Math.min(1, 1280 / Math.max(v.videoWidth, 1));
+      canvas.width = Math.round(v.videoWidth * by);
+      canvas.height = Math.round(v.videoHeight * by);
+      if (!canvas.width) return end('');
+      canvas.getContext('2d')!.drawImage(v, 0, 0, canvas.width, canvas.height);
+      end(canvas.toDataURL('image/jpeg', 0.8));
+    };
+    v.onerror = () => end('');
+    v.src = URL.createObjectURL(file);
+  });
+}
+/** `on` marks the ones that are ticked. */
+export function Snaps({ list, open, on }: { list: Pic[]; open: (id: number) => void; on?: number[] }) {
+  return <ul className="snaps">{list.map((p, i) => <li key={p.id} style={{ '--tilt': `${[-2, 1.5, -1, 2.2, 0.8, -1.8][i % 6]}deg` } as React.CSSProperties}><button type="button" className={on?.includes(p.id) ? 'picked' : ''} aria-pressed={on ? on.includes(p.id) : undefined} onClick={() => open(p.id)} aria-label={`${p.clip ? 'Video' : 'Photo'} by ${p.by}${p.caption ? `: ${p.caption}` : ''}`}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={photoUrl(p.key, true)} alt="" loading="lazy" style={{ aspectRatio: '1' }} className={p.hidden || p.state === 'rejected' ? 'gone' : ''} />
+    {p.clip && <em aria-hidden>▶</em>}<span>{p.caption || first(p.by)}</span>{p.state === 'waiting' ? <i>Waiting</i> : !!p.loves && <i className={p.loved ? 'loved' : ''}>♥ {p.loves}</i>}</button></li>)}</ul>;
+}
+export const BigSnap = ({ p }: { p: Pic }) => (p.clip ? <video className="preview" controls playsInline preload="metadata" poster={photoUrl(p.key)} src={clipUrl(p.key)} aria-label={p.caption || `Video by ${p.by}`} />
+  // eslint-disable-next-line @next/next/no-img-element
+  : <img className="preview" src={photoUrl(p.key)} alt={p.caption || `Photo by ${p.by}`} width={p.width} height={p.height} />);
+/** A company's logo, or its name until there is one. */
+export const Logo = ({ photo, name }: { photo: string; name: string }) => <span className="logo">
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  {photo ? <img src={photoUrl(photo, true)} alt={name} /> : <b>{name}</b>}</span>;
+export const Logos = ({ children }: { children: ReactNode }) => <div className="logos">{children}</div>;
+/** A code that opens one of Cleo's own pages, to print or show. */
 // eslint-disable-next-line @next/next/no-img-element
-export const BigSnap = ({ p }: { p: Snap }) => <img className="preview" src={photoUrl(p.key)} alt={p.caption || `Photo by ${p.by}`} width={p.width} height={p.height} />;
+export const PageCode = ({ path, label }: { path: string; label: string }) => <><img className="qr" src={`/api/qr.svg?path=${encodeURIComponent(path)}`} alt={`QR code for ${label}`} width={220} height={220} /><p className="note">{label}</p></>;
 
 /* ---- chat ---- */
 /** The conversation, kept scrolled to the newest message unless someone is reading back. */

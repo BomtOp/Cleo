@@ -130,7 +130,7 @@ def look_after(speaker_id: int, body: CareIn, user: Me, db: DB):
         c.answered_at = now()
     _in_order(c)
     if c.escort_id and c.escort_id != was:
-        tell(db, [c.escort_id], f"You're meeting {s.name} at {e.name}", "Their times and phone number are on your shifts page.", link="/me/guests", event_id=e.id, needs_ack=True)
+        tell(db, [c.escort_id], f"You're meeting {s.name} at {e.name}", "Their times and phone number are on your shifts page.", link="/me", event_id=e.id, needs_ack=True)
         audit(db, "guest_escort", "speaker", s.id, s.name, actor_id=user.id, event_id=e.id)
     db.commit()
     return {"ok": True}

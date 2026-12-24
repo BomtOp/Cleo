@@ -1,13 +1,16 @@
 """Running the photos: albums, checking what people add, the public page, and the memory wall."""
+import re
 import secrets
 import zipfile
 from collections import Counter
 from io import BytesIO
 
+import segno
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from ..core.config import settings
 from ..core.errors import conflict, invalid, not_found
 from ..core.history import audit
 from ..core.permissions import PUBLIC, may_run, need_area
@@ -180,6 +183,18 @@ def clip(key: str, request: Request, db: DB):
             return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
         return Response(p.clip[start:end + 1], status_code=206, media_type=p.clip_type, headers={**head, "Content-Range": f"bytes {start}-{end}/{size}"})
     return Response(p.clip, media_type=p.clip_type, headers=head)
+
+
+# ---- codes to print
+
+@router.get("/qr.svg")
+def qr(path: str):
+    """A code that opens one of Cleo's own pages. It won't make one for any other site."""
+    if not re.fullmatch(r"/(albums|kit|verify|invite|e)/[\w-]{1,80}", path):
+        raise not_found("page")
+    out = BytesIO()
+    segno.make(settings.web_origin + path, error="m").save(out, kind="svg", scale=6, border=2, dark="#17131F", light="#ffffff")
+    return Response(out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=3600"})
 
 
 # ---- the memory wall and the public page
