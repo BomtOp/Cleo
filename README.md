@@ -135,6 +135,6 @@ Python 3.13, FastAPI, SQLAlchemy, Alembic, Postgres 16, OR-Tools, Pillow, Report
 Two AI tools were used, directed by Rohit:
 
 - **Claude (Anthropic), through Claude Code**, throughout: research, design drawings, and most of the code, tests and documentation. Commits made with it say so.
-- **Google Antigravity**, for the first version of messages to chosen groups with receipts, browser push, live Q&A and polls, shift handover notes, and the calendar and WhatsApp exports (commit `113bc2f`). Claude then reviewed that commit, fixed its bugs and added tests.
+- **Google Antigravity**, for the first version of messages to chosen groups with receipts, browser push, live Q&A and polls, shift handover notes, calendar/WhatsApp exports (`113bc2f`), Team Radio walkie-talkie & WebRTC calls (`a082610`), and the Guided Judge Tour, Mission Control, Quick Jump Search, Door Chime/Walk-in, Session Bookmarks, and Event Recap (`2f90413`).
 
 While running, Cleo makes one kind of AI call, and only if `ANTHROPIC_API_KEY` is set: Ask Cleo sends the question and the event's guest-facing details to Claude Opus 5.6 for an answer. Who asked is not sent. Without a key, or if the call fails, the built-in word matching answers instead.
