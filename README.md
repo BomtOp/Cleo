@@ -6,9 +6,30 @@ Cleo runs a college club's events, and helps the organisers recover when somethi
 
 One backend serves a website and a phone app. Both share the same screens and the same account.
 
-**Live:** https://cleo-2t77.onrender.com (it sleeps when nobody is using it, so the first visit can take a minute)
+**Live:** https://cleo-2t77.onrender.com (it sleeps when nobody is using it, so the first visit can take a minute or so)
+
+**Android app:** [cleo.apk](https://github.com/BomtOp/Cleo/releases/download/android/cleo.apk), for phones with a 64-bit ARM chip, which is nearly all recent ones
 
 Built for Dev Duel, Elan & nVision 2027, IIT Hyderabad.
+
+## Why not a WhatsApp group?
+
+**Who it's for:** the student organisers who run a club event, the volunteers on shift, the faculty and offices who approve it, and the students who come.
+
+**How it's done today:** a WhatsApp group for the crew, a Google Form for sign-ups, a spreadsheet for shifts and money, and phone calls when something breaks.
+
+| What they need | Why the usual tools fail | What Cleo does |
+|---|---|---|
+| Know who is on which job, right now | The sheet says who *should* be there. Nobody updates it on the day | People check in to their job, and a gap on an important job is noticed ten minutes after the start |
+| Know what a problem breaks | A chat holds messages, not jobs. It can't tell you the keynote now waits on a sound check | Jobs know what they wait on, so Cleo lists everything that is held up |
+| Find a stand-in fast | "Is anyone free?" gets twenty replies or none, and two people may both go | It rules out anyone busy or without the skill, ranks the rest with reasons, and asks one person at a time |
+| Be sure a message arrived | Blue ticks in a big group say little, and the message scrolls away | Each person taps "Got it", and silence is passed on to an organiser |
+| Not book the same thing twice | Two people edit the sheet, or a Form takes a sign-up after the last seat | The database refuses overlapping bookings, and seats are counted under a lock |
+| Teach next year's committee | The group goes quiet and the sheet's owner graduates | The history, the final report and a handover list stay with the club |
+
+**Why switch:** on the day, the crew only has to answer "I'll do it" or "I'm here". Nobody has to give up WhatsApp either: posters and announcements can be shared there with a link.
+
+**When only some people use it:** organisers can report a problem for someone who never opens the app, invited guests answer from a link without an account, and the door can count people in without a ticket.
 
 ## What it does
 
@@ -81,7 +102,7 @@ On a phone, enter your computer's address (such as `http://192.168.1.5:3000`) un
 
 `render.yaml` describes one web service and one Postgres on Render's free plan: New, Blueprint, pick this repository. The website and backend run in one container, so there is one address and one thing to wake up. A free service sleeps after 15 quiet minutes and takes about a minute to wake; the free database expires after 30 days.
 
-The "Android app" workflow builds the installable file and attaches it to the run. It uses the live address unless the repository variable `SITE_URL` names another.
+The "Android app" workflow builds the installable file and puts it on the [Releases page](https://github.com/BomtOp/Cleo/releases/tag/android). It uses the live address unless the repository variable `SITE_URL` names another.
 
 ## How it fits together
 
