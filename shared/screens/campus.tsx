@@ -1,6 +1,7 @@
 'use client';
 import { away, type Campus, first, when } from '@cleo/shared';
 import { ClubList } from '../parts/club-list';
+import { JudgeTour } from '../parts/judge-tour';
 import { Poster, Rail } from '@/components/fun';
 import { Crowd, Screen } from '@/components/screen';
 import { Acts, Big, Br, Btn, NameLink, None, Nums, Panel, Row, Rows, Stack, TextLink } from '@/components/ui';
@@ -19,6 +20,7 @@ export default function CampusHome() {
     <Screen title={me.data ? `Hi, ${first(me.data.name)}` : ''} needs={[me, read]}
       scene={<Crowd people={faces.map((x) => ({ id: x.president!.id, name: x.name, note: first(x.president!.name) }))} />}>
       {c && <>
+        <JudgeTour liveEventId={on[0]?.id ?? c.events[0]?.id} />
         {(mine || !!c.todo.length) && <Stack>
           {mine && <Panel title="Your event is on now"><Big>{mine.name}</Big><Acts>{mine.my_role === 'crew' && <Btn small href="/me">My shift</Btn>}<Btn go href={`/events/${mine.id}`}>Open event</Btn></Acts></Panel>}
           {!!c.todo.length && <Panel title="Waiting for you"><Rows>{c.todo.map((t, i) => <Row key={i} title={t.title} detail={`${t.detail}${t.at ? `, ${when(t.at)}` : ''}`} end={<TextLink href={t.link}>{t.action}</TextLink>} />)}</Rows></Panel>}

@@ -22,19 +22,37 @@ export default function Door() {
   const seats = list.filter((g) => g.status === 'confirmed');
   const inside = seats.filter((g) => g.checked_in_at).length;
 
+  const beep = (ok: boolean) => {
+    try {
+      const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = ok ? 'sine' : 'sawtooth';
+      osc.frequency.value = ok ? 880 : 180;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (ok ? 0.12 : 0.22));
+    } catch { /* audio optional */ }
+  };
+
   const check = useCallback(async (value: string) => {
     const c = value.trim();
     if (!c) return;
     try {
       const r = await api.post<{ name: string }>(`/events/${id}/check-in`, { code: c });
+      beep(true);
       setSaid([true, `${r.name} is in.`]);
       setCode('');
       refresh();
     } catch (e) {
+      beep(false);
       const at = (e as ApiError).detail?.at as string | undefined;
       setSaid([false, `${(e as Error).message}${at ? ` It was ${away(at)}, at ${timeFull(at)}. Ask to see their college ID.` : ''}`]);
     }
   }, [id]);
+  const walkIn = () => act(() => api.post<{ ticket_code: string }>(`/events/${id}/door/walk-in`), (r) => { beep(true); setSaid([true, `Walk-in checked in (${r.ticket_code}).`]); refresh(); });
   const link = () => share(`/e/${event.data!.slug}`, 'Link copied');
   return (
     <Screen title={manage ? `${inside} in, ${seats.length - inside} to come` : 'At the door'} event={event.data} needs={manage ? [event, guests] : [event]}>
@@ -43,6 +61,7 @@ export default function Door() {
         {cam && <Scanner found={check} fail={(m) => { setCam(false); setSaid([false, m]); }} />}
         <Field label="Ticket code" value={code} set={setCode} autoComplete="off" maxLength={40} hint="Under the QR on their ticket" />
         {said && (said[0] ? <Good>{said[1]}</Good> : <Oops>{said[1]}</Oops>)}
+        {manage && <Acts><Btn small onClick={walkIn}>+1 Fast walk-in</Btn></Acts>}
         <Acts><Btn small onClick={() => setCam(!cam)}>{cam ? 'Stop' : 'Scan'}</Btn><Submit go>Let them in</Submit></Acts>
       </Form>
       {manage && <Stack>

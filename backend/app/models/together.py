@@ -283,3 +283,12 @@ class RadioSignal(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class SessionBookmark(Base):
+    """An attendee's starred session on an event's timetable (My Schedule)."""
+
+    __tablename__ = "session_bookmarks"
+    run_item_id: Mapped[int] = mapped_column(ForeignKey("run_items.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = _user(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
