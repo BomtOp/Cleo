@@ -27,3 +27,19 @@ jobs:
         working-directory: mobile/android
       - uses: actions/upload-artifact@v4
         with: { name: cleo-android, path: mobile/android/app/build/outputs/apk/release/app-release.apk, if-no-files-found: error }
+  # Puts the same file on the Releases page, so nobody needs a GitHub account to download it.
+  release:
+    needs: apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: cleo-android }
+      - run: |
+          mv app-release.apk cleo.apk
+          gh release view android >/dev/null 2>&1 || gh release create android --target "$GITHUB_SHA" --title "Cleo for Android" --notes "The phone app, built from main. For phones with a 64-bit ARM chip, which is nearly all recent ones. Open cleo.apk on the phone and allow installing from your browser when asked."
+          gh release upload android cleo.apk --clobber
