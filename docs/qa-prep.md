@@ -18,13 +18,13 @@ Use this 1-page cheat sheet to walk judges through Cleo's architecture, concurre
 
 ### Q: How do you prevent double-booking rooms, equipment, or volunteers?
 - **Answer**: Enforced at the **PostgreSQL database level** using `btree_gist` exclusion constraints (`EXCLUDE USING gist`), not just application-level `if` checks. Even under simultaneous requests, Postgres rejects overlapping bookings atomically.
-- **Where**: `backend/app/models/operations.py` and verified in `backend/tests/test_races.py`.
+- **Where**: `ex_assignments_no_overlap` and `ex_bookings_no_overlap` in `backend/app/models/events.py`, and verified in `backend/tests/test_races.py`.
 
 ### Q: What happens if two organisers click "Approve" on a recovery plan at the same time, or a network retry sends the same request twice?
 - **Answer**:
   1. **Idempotency keys** (`backend/app/core/idempotency.py`, `once()`): Retries with the same `Idempotency-Key` return the cached response without duplicating side effects.
   2. **Stale plan detection** (`backend/app/services/recovery.py`): Before applying a recovery option, Cleo re-checks the live state of every dependency; if anything changed since the plan was computed, it refuses to apply and generates fresh options.
-  3. **Background worker safety** (`backend/app/worker.py`): Every background job (`expire_offers`, `free_unpaid_seats`, `escalate`, `deliver`) uses `SELECT ... FOR UPDATE SKIP LOCKED` so multiple workers never process the same row twice.
+  3. **Background worker safety** (`backend/app/worker.py`): The jobs that send or release things (`expire_offers`, `free_unpaid_seats`, `escalate`, `deliver`) use `SELECT ... FOR UPDATE SKIP LOCKED`, so two workers never take the same row. `spot_no_shows` doesn't lock. If someone has just reported the same problem, the second report is refused and skipped.
 
 ### Q: How does the No-Show Recovery flow work end-to-end?
 - **Answer**:
@@ -34,9 +34,15 @@ Use this 1-page cheat sheet to walk judges through Cleo's architecture, concurre
 
 ### Q: How does Team Radio (Walkie-Talkie + Live Voice Calls) work without paid third-party services?
 - **Answer**:
-  - **Push-to-Talk voice clips** (`backend/app/api/radio.py`): Recorded via browser `MediaRecorder` (opus/webm, capped at 750 KB), stored in Postgres `radio_transmissions`, and streamed on demand via `/events/{id}/radio/audio/{tx_id}`.
-  - **Instant Channel Voice Calls**: Peer-to-peer **WebRTC** (`RTCPeerConnection` + Google public STUN) using Cleo's own Postgres-backed signaling endpoints (`/radio/presence`, `/radio/signal`, `/radio/signals`). Higher `user_id` initiates the SDP offer to prevent signaling glare.
+  - **Push-to-Talk voice clips** (`backend/app/api/radio.py`): Recorded via browser `MediaRecorder` (32 kbit/s, 30 seconds at most, capped at 750 KB), stored in Postgres `radio_transmissions`, and streamed on demand via `/events/{id}/radio/audio/{tx_id}`.
+  - **Instant Channel Voice Calls**: Peer-to-peer **WebRTC** (`RTCPeerConnection` + Google public STUN) using Cleo's own Postgres-backed signaling endpoints (`/radio/presence`, `/radio/signal`, `/radio/signals`). The higher `user_id` makes the offer, so two people never offer at once. There is no TURN relay, so some strict networks will block a call. Say so if asked.
   - **Access control**: Crew-only (`lead`, `organiser`, `faculty`, `crew`); guests get `403`, and the `Organisers` channel is restricted to `MANAGE` roles.
+
+### Q: What stops someone uploading a web page as a "voice clip"?
+- **Answer**: Only sound types are accepted, and clips are served with `nosniff` and a sandboxing content policy, so a browser never runs one. See `test_a_clip_can_only_be_sound` in `backend/tests/test_radio.py`.
+
+### Q: How do walk-ins work, if a ticket needs an account?
+- **Answer**: They are a count on the event (`events.walk_ins`), not a ticket in someone else's name. Adding one locks the event row, so two doors can't both use the last seat, and walk-ins count in the final report.
 
 ### Q: How do Targeted Broadcasts & Read Receipts replace WhatsApp groups?
 - **Answer**:
@@ -46,7 +52,7 @@ Use this 1-page cheat sheet to walk judges through Cleo's architecture, concurre
 ### Q: How do Web Push notifications work when the browser tab is closed?
 - **Answer**:
   - `web/public/sw.js` registers a Service Worker listening for `push` and `notificationclick`.
-  - When `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set, `backend/app/services/push.py` sends encrypted Web Push payloads via `pywebpush` and automatically deletes expired (`404`/`410`) subscriptions.
+  - Cleo makes its own VAPID key pair once and keeps it in Postgres, so there is nothing to set up. `backend/app/services/push.py` sends encrypted Web Push payloads via `pywebpush` and automatically deletes expired (`404`/`410`) subscriptions.
 
 ---
 

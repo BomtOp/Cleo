@@ -120,6 +120,7 @@ The "Android app" workflow builds the installable file and attaches it to the ru
 - Bills, sponsor money and refunds to volunteers are records. Cleo never moves money, so someone pays outside it and writes that down.
 - Clash warnings cover what is in Cleo. It can't see a lecture timetable or another calendar.
 - The phone app opens videos in the browser.
+- Radio needs a microphone, so recording and calls work on the website only. Calls go straight between browsers with no relay server, so some strict networks will block them. Each event keeps the sound of its latest 100 clips.
 - **Payments are practice.** No money moves, and Cleo never asks for a card number or a PIN. Taking real money needs a merchant account with a payment provider. The seat hold, receipt and refund around it are real code.
 - Cleo never posts for anyone. It opens the app with the words and link filled in. Instagram has no link for that, so it goes through the phone's share sheet or a saved picture.
 - The website can send you a notification when it's closed, if you allow it (on an iPhone, only after you add it to the home screen). The phone app can't: it checks for news every few seconds while open.
@@ -135,6 +136,6 @@ Python 3.13, FastAPI, SQLAlchemy, Alembic, Postgres 16, OR-Tools, Pillow, Report
 Two AI tools were used, directed by Rohit:
 
 - **Claude (Anthropic), through Claude Code**, throughout: research, design drawings, and most of the code, tests and documentation. Commits made with it say so.
-- **Google Antigravity**, for the first version of messages to chosen groups with receipts, browser push, live Q&A and polls, shift handover notes, calendar/WhatsApp exports (`113bc2f`), Team Radio walkie-talkie & WebRTC calls (`a082610`), and the Guided Judge Tour, Mission Control, Quick Jump Search, Door Chime/Walk-in, Session Bookmarks, and Event Recap (`2f90413`).
+- **Google Antigravity**, for the first version of messages to chosen groups with receipts, browser push, live Q&A and polls, shift handover notes, calendar/WhatsApp exports (`113bc2f`), Team Radio walkie-talkie & WebRTC calls (`a082610`), and the Guided Judge Tour, Mission Control, Quick Jump Search, Door Chime/Walk-in, Session Bookmarks, and Event Recap (`2f90413`). Claude then reviewed those commits, fixed their bugs and added tests.
 
 While running, Cleo makes one kind of AI call, and only if `ANTHROPIC_API_KEY` is set: Ask Cleo sends the question and the event's guest-facing details to Claude Opus 5.6 for an answer. Who asked is not sent. Without a key, or if the call fails, the built-in word matching answers instead.
