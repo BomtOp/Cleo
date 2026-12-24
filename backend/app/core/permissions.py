@@ -96,6 +96,21 @@ def runs_team(db: Session, user: User, event: Event, team_id: int | None) -> boo
         EventPost.event_id == event.id, EventPost.team_id == team_id, EventPost.user_id == user.id, EventPost.level.in_(("dept_head", "joint_head")))))))
 
 
+def may_run(db: Session, user: User, event: Event, area: str) -> bool:
+    """Organisers run everything. A department that looks after the photos, say, lets its head run the photos."""
+    if event_role(db, user, event) in MANAGE:
+        return True
+    return any(runs_team(db, user, event, t) for t in db.scalars(select(EventTeam.id).where(EventTeam.event_id == event.id, EventTeam.looks_after == area)))
+
+
+def need_area(db: Session, user: User, event_id: int, area: str, *, look: bool = False) -> Event:
+    """`look` also lets faculty read."""
+    event = get_event(db, user, event_id)
+    if not may_run(db, user, event, area) and not (look and event_role(db, user, event) == "faculty"):
+        raise forbidden("Only this event's organisers, or the head of the department that looks after this, can do that.")
+    return event
+
+
 def need_team(db: Session, user: User, event_id: int, team_id: int | None) -> Event:
     event = get_event(db, user, event_id, *INSIDE)
     if not runs_team(db, user, event, team_id):

@@ -9,7 +9,7 @@ from sqlalchemy import func, literal_column, or_, select
 from ..core.db import now
 from ..core.errors import conflict, invalid, not_found
 from ..core.history import audit
-from ..core.permissions import MANAGE, get_event, need_club
+from ..core.permissions import MANAGE, get_event, need_area, need_club
 from ..core.security import DB, Me
 from ..models import (
     Announcement,
@@ -20,6 +20,7 @@ from ..models import (
     Event,
     EventClub,
     EventTeam,
+    Expense,
     Handover,
     HandoverItem,
     Incident,
@@ -31,6 +32,7 @@ from ..models import (
     Runbook,
     RunItem,
     SponsorDeliverable,
+    Sponsorship,
     Task,
     TaskDependency,
 )
@@ -41,6 +43,7 @@ from .events import rating
 from .reach import club_before, review_out, speakers_out
 
 router = APIRouter(tags=["memory"])
+Category = Literal["venue", "food", "stage", "prizes", "travel", "printing", "guests", "kit", "sponsors", "tickets", "grant", "other"]
 
 
 # ---- money
@@ -51,12 +54,14 @@ class LineIn(BaseModel):
     planned: int = Field(0, ge=0, le=100_000_000)
     actual: int = Field(0, ge=0, le=100_000_000)
     contact_id: int | None = None
+    team_id: int | None = None
+    category: Category = "other"
 
 
 @router.get("/events/{event_id}/budget")
 def budget(event_id: int, user: Me, db: DB):
     """Internal: co-host clubs with edit rights see it, their ordinary members don't."""
-    e = get_event(db, user, event_id, "lead", "organiser", "faculty")
+    e = need_area(db, user, event_id, "money", look=True)
     lines = db.scalars(select(BudgetLine).where(BudgetLine.event_id == e.id).order_by(BudgetLine.kind, BudgetLine.id)).all()
     promises = db.scalars(select(SponsorDeliverable).where(
         SponsorDeliverable.event_id == e.id).order_by(SponsorDeliverable.due_at)).all()
@@ -64,12 +69,12 @@ def budget(event_id: int, user: Me, db: DB):
     contact = lambda i: db.get(Contact, i).name if i else None
     return {
         "lines": [{"id": x.id, "kind": x.kind, "label": x.label, "planned": x.planned, "actual": x.actual,
-                   "contact": contact(x.contact_id)} for x in lines],
+                   "contact": contact(x.contact_id), "team_id": x.team_id, "category": x.category} for x in lines],
         "totals": {"planned_income": total("income", "planned"), "actual_income": total("income", "actual"),
                    "planned_expense": total("expense", "planned"), "actual_expense": total("expense", "actual")},
         "tickets": db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(Payment.event_id == e.id, Payment.status == "paid")),
         "promises": [{"id": p.id, "title": p.title, "sponsor": contact(p.contact_id), "due_at": p.due_at,
-                      "done_at": p.done_at, "late": p.done_at is None and p.due_at < now()} for p in promises],
+                      "done_at": p.done_at, "late": p.done_at is None and p.due_at < now(), "proof": p.proof} for p in promises],
         "contacts": [{"id": c.id, "name": c.name, "kind": c.kind} for c in db.scalars(select(Contact).where(
             or_(Contact.club_id == e.club_id, Contact.shared)))],
     }
@@ -77,7 +82,13 @@ def budget(event_id: int, user: Me, db: DB):
 
 @router.post("/events/{event_id}/budget", status_code=201)
 def add_line(event_id: int, body: LineIn, user: Me, db: DB):
-    e = get_event(db, user, event_id, *MANAGE)
+    e = need_area(db, user, event_id, "money")
+    if body.team_id:
+        get_or_404(db, EventTeam, body.team_id, "department", event_id=e.id)
+    if body.contact_id:
+        c = get_or_404(db, Contact, body.contact_id, "contact")
+        if c.club_id != e.club_id and not c.shared:
+            raise not_found("contact")
     x = BudgetLine(event_id=e.id, **body.model_dump())
     db.add(x)
     db.commit()
@@ -85,15 +96,45 @@ def add_line(event_id: int, body: LineIn, user: Me, db: DB):
 
 
 class Actual(BaseModel):
-    actual: int = Field(ge=0, le=100_000_000)
+    """Only what's sent changes."""
+    actual: int | None = Field(None, ge=0, le=100_000_000)
+    planned: int | None = Field(None, ge=0, le=100_000_000)
+    team_id: int | None = None
+    category: Category | None = None
 
 
 @router.patch("/events/{event_id}/budget/{line_id}")
 def set_actual(event_id: int, line_id: int, body: Actual, user: Me, db: DB):
-    e = get_event(db, user, event_id, *MANAGE)
+    e = need_area(db, user, event_id, "money")
     x = get_or_404(db, BudgetLine, line_id, "line", event_id=e.id)
-    audit(db, "budget_actual", "budget_line", x.id, f"{x.label}: {x.actual} to {body.actual}", actor_id=user.id, event_id=e.id)
-    x.actual = body.actual
+    db.refresh(x, with_for_update=True)
+    new = body.model_dump(exclude_unset=True)
+    if new.get("team_id"):
+        get_or_404(db, EventTeam, new["team_id"], "department", event_id=e.id)
+    if "actual" in new and new["actual"] is not None:
+        bills = db.scalar(select(func.coalesce(func.sum(Expense.amount), 0)).where(Expense.line_id == x.id, Expense.status.in_(("approved", "paid"))))
+        if new["actual"] < bills:
+            raise conflict("bills", f"The approved bills on this line already come to ₹{bills:,}.")
+    for k in ("actual", "planned"):
+        if new.get(k) is not None and new[k] != getattr(x, k):
+            audit(db, f"budget_{k}", "budget_line", x.id, f"{x.label}: {getattr(x, k)} to {new[k]}", actor_id=user.id, event_id=e.id)
+            setattr(x, k, new[k])
+    if "team_id" in new:
+        x.team_id = new["team_id"]
+    if new.get("category"):
+        x.category = new["category"]
+    db.commit()
+    return {"ok": True}
+
+
+@router.delete("/events/{event_id}/budget/{line_id}")
+def drop_line(event_id: int, line_id: int, user: Me, db: DB):
+    e = need_area(db, user, event_id, "money")
+    x = get_or_404(db, BudgetLine, line_id, "line", event_id=e.id)
+    if db.scalar(select(Expense.id).where(Expense.line_id == x.id).limit(1)) or db.scalar(select(Sponsorship.id).where(Sponsorship.line_id == x.id)):
+        raise conflict("in_use", "Bills or a sponsor belong to this line, so it stays.")
+    audit(db, "budget_deleted", "budget_line", x.id, f"{x.label}: planned {x.planned}, real {x.actual}", actor_id=user.id, event_id=e.id)
+    db.delete(x)
     db.commit()
     return {"ok": True}
 
@@ -106,7 +147,7 @@ class Promise(BaseModel):
 
 @router.post("/events/{event_id}/promises", status_code=201)
 def add_promise(event_id: int, body: Promise, user: Me, db: DB):
-    e = get_event(db, user, event_id, *MANAGE)
+    e = need_area(db, user, event_id, "sponsors")
     c = get_or_404(db, Contact, body.contact_id, "contact")
     if c.club_id != e.club_id and not c.shared:
         raise not_found("contact")
@@ -115,10 +156,17 @@ def add_promise(event_id: int, body: Promise, user: Me, db: DB):
     return {"ok": True}
 
 
+class Kept(BaseModel):
+    proof: str = Field("", max_length=300)  # what was done, or a link that shows it
+
+
 @router.post("/events/{event_id}/promises/{promise_id}/done")
-def promise_done(event_id: int, promise_id: int, user: Me, db: DB):
-    e = get_event(db, user, event_id, *MANAGE)
-    get_or_404(db, SponsorDeliverable, promise_id, "promise", event_id=e.id).done_at = now()
+def promise_done(event_id: int, promise_id: int, user: Me, db: DB, body: Kept | None = None):
+    e = need_area(db, user, event_id, "sponsors")
+    p = get_or_404(db, SponsorDeliverable, promise_id, "promise", event_id=e.id)
+    p.done_at = p.done_at or now()
+    if body and body.proof.strip():
+        p.proof = body.proof.strip()
     db.commit()
     return {"ok": True}
 

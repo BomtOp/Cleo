@@ -149,12 +149,14 @@ def page(inst: Institution, title: str, story: list, *, club: str = "", foot: st
     return out.getvalue()
 
 
-def letter(inst: Institution, *, ref: str, on: datetime, to: str, subject: str, body: str, club: str, signed: list[tuple[str, str]], noc: bool, state: str) -> bytes:
+def letter(inst: Institution, *, ref: str, on: datetime, to: str, subject: str, body: str, club: str, signed: list[tuple[str, str]], noc: bool, state: str, outside: bool = False) -> bytes:
     """`state` is printed small, so a draft can't be mistaken for a letter that was sent."""
-    story = [facts([("Reference", ref), ("Date", day(on))]), Spacer(1, 6 * mm), p("To"), p(to), p(inst.name), Spacer(1, 3 * mm),
+    story = [facts([("Reference", ref), ("Date", day(on))]), Spacer(1, 6 * mm), p("To"), p(to), *([] if outside else [p(inst.name)]), Spacer(1, 3 * mm),
              p(f"Subject: {subject}", ParagraphStyle("subject", TEXT, fontName="Strong")), Spacer(1, 1 * mm)]
     story += [p(part) for part in body.split("\n\n")]
     story += [Spacer(1, 3 * mm), p("Yours sincerely,"), signatures(signed), Spacer(1, 8 * mm)]
+    if outside:  # it goes to a guest, so there's no box for the office
+        return page(inst, subject, story, club=club, foot=ref)
     office = Table([[p("No objection certificate" if noc else "For office use", ParagraphStyle("o", CELL, fontName="Strong")), ""],
                     [p("There is no objection to the event described above. / Objection:" if noc else "Approved / Not approved / Approved with conditions:"), ""],
                     [Spacer(1, 14 * mm), ""], [p("Signature and seal", SMALL), p("Name and date", SMALL)]], colWidths=[WIDTH * .6, WIDTH * .4])
@@ -218,5 +220,35 @@ def certificate(inst: Institution, *, name: str, line: str, detail: str, code: s
     c.setFont("Body", 8)
     c.drawCentredString(w - 46 * mm, 26 * mm, "Scan to check it's real")
     c.drawCentredString(w - 46 * mm, 22 * mm, f"{code}, {day(on)}")
+    c.save()
+    return out.getvalue()
+
+
+def stickers(owner: str, items: list[tuple[str, str, str]]) -> bytes:
+    """Three across and seven down, sized for ordinary label paper."""
+    out = BytesIO()
+    w, h = A4
+    c = Canvas(out, pagesize=A4)
+    c.setTitle(f"{owner} kit stickers")
+    each_w, each_h = 63 * mm, 38 * mm
+    for i, (name, tag, link) in enumerate(items):
+        if i and i % 21 == 0:
+            c.showPage()
+        x, y = 10.5 * mm + (i % 3) * each_w, h - 15 * mm - (i % 21 // 3 + 1) * each_h
+        c.setStrokeColor(MUTE)
+        c.setLineWidth(.3)
+        c.roundRect(x + 1 * mm, y + 1 * mm, each_w - 2 * mm, each_h - 2 * mm, 2 * mm)
+        qr = BytesIO()
+        segno.make(link, error="m").save(qr, kind="png", scale=6, border=1)
+        c.drawImage(ImageReader(qr), x + 3 * mm, y + 7 * mm, 25 * mm, 25 * mm)
+        c.setFillColor(INK)
+        c.setFont("Strong", 12)
+        c.drawString(x + 30 * mm, y + 26 * mm, tag)
+        para = p(name[:50], ParagraphStyle("tag", SMALL, fontSize=8.5, leading=10))
+        _, tall = para.wrap(29 * mm, 22 * mm)
+        para.drawOn(c, x + 30 * mm, y + 24 * mm - tall)
+        c.setFont("Body", 7)
+        c.setFillColor(MUTE)
+        c.drawString(x + 30 * mm, y + 6 * mm, owner[:26])
     c.save()
     return out.getvalue()

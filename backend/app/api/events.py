@@ -42,7 +42,7 @@ from ..models import (
     User,
     Zone,
 )
-from ..services import bookings, crew, planning, recovery, tickets
+from ..services import bookings, crew, kit, planning, recovery, tickets
 from ..services.notify import tell
 from .clubs import get_or_404, names
 
@@ -801,7 +801,8 @@ def set_resource_status(event_id: int, resource_id: int, body: ResourceStatus, u
         raise forbidden("Its owner has to say it works again.")
     if body.status != "ok":
         raise invalid("Report a problem instead, so everyone who booked it is told.")
-    r.status = "ok"
+    if r.status != "ok":
+        kit.report(db, r, "repaired", "", by=user)
     audit(db, "resource_restored", "resource", r.id, r.name, actor_id=user.id, event_id=e.id)
     db.commit()
     return {"ok": True}

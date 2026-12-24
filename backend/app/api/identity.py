@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, Request, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from ..core.config import settings
 from ..core.db import now
@@ -17,9 +17,11 @@ from ..core.security import COOKIE, DB, Me, hash_password, read_token, start_ses
 from ..models import (
     Assignment,
     Availability,
+    Certificate,
     Club,
     ClubMembership,
     Event,
+    EventPost,
     EventTeam,
     Institution,
     LoginSession,
@@ -293,7 +295,7 @@ def public_passport(user_id: int, code: str, db: DB):
     user = db.get(User, user_id)
     if user is None or code != passport_code(user):
         raise not_found("passport")
-    return passport(db, user)
+    return passport(db, user) | {"attendance": None}  # missed shifts aren't for strangers
 
 
 def passport_code(user: User) -> str:
@@ -314,6 +316,11 @@ def passport(db, user: User) -> dict:
         "hours": round(sum((r.ends_at - r.starts_at).total_seconds() for r in rows) / 3600, 1),
         "events": len({r.event for r in rows}),
         "verified_skills": [s.skill.name for s in user.skills if s.verified_by],
+        "certificates": [{"event": n, "kind": c.kind, "detail": c.detail, "hours": c.hours, "code": c.code, "issued_at": c.issued_at} for c, n in db.execute(select(Certificate, Event.name).join(Event, Event.id == Certificate.event_id).where(
+            Certificate.user_id == user.id, Certificate.cancelled_at.is_(None)).order_by(Certificate.issued_at.desc()))],
+        "posts": [{"title": p.title, "event": n, "responsibilities": p.responsibilities, "starts_at": at} for p, n, at in db.execute(select(EventPost, Event.name, Event.starts_at).join(Event, Event.id == EventPost.event_id).where(
+            EventPost.user_id == user.id, Event.status.in_(("live", "wrap_up", "closed"))).order_by(Event.starts_at.desc()))],
+        "attendance": {"came": len(rows), "all": len(rows) + db.scalar(select(func.count()).select_from(Assignment).where(Assignment.user_id == user.id, Assignment.status == "no_show"))},
         "work": [{**r._mapping, "checked_in": r.checked_in_at is not None} for r in rows],
     }
 

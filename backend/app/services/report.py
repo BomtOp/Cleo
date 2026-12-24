@@ -71,7 +71,15 @@ def gather(db: Session, e: Event) -> dict:
         "tasks": {"all": len(tasks), "done": len(done), "late": [{"title": t.title, "team": t.team.name if t.team else None, "minutes": minutes(t.ends_at, t.completed_at)} for t in sorted(late, key=lambda t: t.ends_at - t.completed_at)],
                   "open": [t.title for t in tasks if t.status not in TASK_DONE]},
         "ideas": [i.text for i in db.scalars(select(Idea).where(Idea.event_id == e.id, Idea.status == "planned", ~Idea.hidden).limit(5))],
-        "extras": count(Extra, Extra.event_id == e.id), "photos": count(Photo, Photo.event_id == e.id, Photo.kind == "album", ~Photo.hidden), "lessons": e.lessons}
+        "by_team": spent_by_team(db, e),
+        "extras": count(Extra, Extra.event_id == e.id), "photos": count(Photo, Photo.event_id == e.id, Photo.kind == "album", ~Photo.hidden, *album_ok()), "lessons": e.lessons}
+
+
+def spent_by_team(db: Session, e: Event) -> list[dict]:
+    """Each department's share: what it was given, and what has gone on the lines that are its own."""
+    rows = db.execute(select(EventTeam.id, EventTeam.name, func.sum(BudgetLine.planned), func.sum(BudgetLine.actual)).join(BudgetLine, BudgetLine.team_id == EventTeam.id).where(
+        BudgetLine.event_id == e.id, BudgetLine.kind == "expense").group_by(EventTeam.id, EventTeam.name).order_by(EventTeam.name))
+    return [{"id": i, "name": n, "planned": int(p), "spent": int(a)} for i, n, p, a in rows]
 
 
 def autopsy(d: dict) -> list[dict]:
@@ -157,7 +165,7 @@ def to_pdf(db: Session, e: Event, r: EventReport, d: dict) -> bytes:
     grid("Money", ["For", "Planned", "Real", "Left"], [[x["label"], pdf.money(x["planned"]), pdf.money(x["actual"]), pdf.money(x["planned"] - x["actual"])] for x in m["lines"] if x["kind"] == "expense"]
          + ([["All spending", pdf.money(m["planned"]), pdf.money(m["spent"]), pdf.money(m["planned"] - m["spent"])]] if m["planned"] or m["spent"] else []), [4, 2, 2, 2], (1, 2, 3))
     grid("Money coming in", ["From", "Expected", "Arrived"], [[x["label"], pdf.money(x["planned"]), pdf.money(x["actual"])] for x in m["lines"] if x["kind"] == "income"] + ([["Tickets and extras", "", pdf.money(m["tickets"])]] if m["tickets"] else []), [4, 2, 2], (1, 2))
-    grid("By department", ["Department", "Spent"], [[x["name"], pdf.money(x["spent"])] for x in d.get("by_team", [])], [5, 2], (1,))
+    grid("By department", ["Department", "Planned", "Spent"], [[x["name"], pdf.money(x["planned"]), pdf.money(x["spent"])] for x in d.get("by_team", [])], [5, 2, 2], (1, 2))
     grid("Promises to sponsors", ["Sponsor", "Promise", "Kept"], [[x["name"], x["promise"], "Yes" if x["done"] else "Not yet"] for x in d["sponsors"]], [3, 5, 2])
     if kind != "money":
         grid("Planned and what happened", ["", "Planned", "Real", ""], [[a["name"], a["planned"], a["actual"], a["note"]] for a in autopsy(d)], [3, 2, 2, 4])
@@ -183,8 +191,8 @@ def to_pdf(db: Session, e: Event, r: EventReport, d: dict) -> bytes:
 
 
 def album_ok() -> tuple:
-    return ()
+    return (Photo.state == "approved",)
 
 
 def best_first() -> tuple:
-    return ()
+    return (Photo.featured.desc(),)

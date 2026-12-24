@@ -37,7 +37,7 @@ from ..models import (
     Task,
     User,
 )
-from ..services import bookings
+from ..services import bookings, kit
 from ..services.notify import tell
 from .identity import Handle, Site, _throttle, profile_out
 
@@ -429,6 +429,7 @@ def assets(club_id: int, user: Me, db: DB):
         Resource.owner_club_id == club_id, Booking.status == "requested").order_by(Booking.starts_at)).all()
     return {
         "assets": [{"id": r.id, "name": r.name, "category": r.category, "status": r.status, "location": r.location,
+                    "tag": kit.tag(r), "condition": r.condition, "check_due": kit.check_due(r),
                     "custody": {"holder": who[held[r.id].holder_id], "due_at": held[r.id].due_at,
                                 "overdue": held[r.id].due_at < now()} if r.id in held else None} for r in rows],
         "requests": [{"id": b.id, "resource": b.resource.name, "event": db.get(Event, b.event_id).name,
@@ -440,13 +441,18 @@ class NewAsset(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     category: str = Field(min_length=2, max_length=40)
     location: str = Field("", max_length=80)
+    serial: str = Field("", max_length=60)
+    value: int = Field(0, ge=0, le=10_000_000)
+    check_every: int = Field(0, ge=0, le=1000)
 
 
 @router.post("/{club_id}/assets", status_code=201)
 def add_asset(club_id: int, body: NewAsset, user: Me, db: DB):
     need_club(db, user, club_id, "lead")
-    r = Resource(institution_id=user.institution_id, owner_club_id=club_id, kind="equipment", **body.model_dump())
+    r = Resource(institution_id=user.institution_id, owner_club_id=club_id, kind="equipment", checked_at=now(), **body.model_dump())
     db.add(r)
+    db.flush()
+    kit.note(db, r, "added", by=user.id)
     db.commit()
     return {"id": r.id}
 
@@ -454,16 +460,27 @@ def add_asset(club_id: int, body: NewAsset, user: Me, db: DB):
 class TakeAsset(BaseModel):
     holder_id: int
     due_at: datetime
+    event_id: int | None = None
 
 
 @router.post("/{club_id}/assets/{asset_id}/take", status_code=201)
 def take_asset(club_id: int, asset_id: int, body: TakeAsset, user: Me, db: DB):
     need_club(db, user, club_id, "lead")
     r = get_or_404(db, Resource, asset_id, "item", owner_club_id=club_id)
-    get_or_404(db, User, body.holder_id, "person", institution_id=user.institution_id)
+    db.refresh(r, with_for_update=True)
+    who = get_or_404(db, User, body.holder_id, "person", institution_id=user.institution_id)
+    if body.event_id:
+        get_or_404(db, Event, body.event_id, "event", institution_id=user.institution_id)
     if db.scalar(select(Custody.id).where(Custody.resource_id == asset_id, Custody.returned_at.is_(None))):
         raise conflict("already_out", f"{r.name} is already with someone.")
-    db.add(Custody(resource_id=asset_id, holder_id=body.holder_id, due_at=body.due_at))
+    if r.status != "ok":
+        raise conflict("out_of_service", f"{r.name} isn't working, so it can't go out.")
+    if body.due_at <= now():
+        raise invalid("Pick a time to bring it back that hasn't passed.")
+    if other := kit.promised(db, r, now(), body.due_at, body.event_id):
+        raise conflict("promised", f"{other.name} has booked {r.name} before then. Ask for it back sooner.")
+    db.add(Custody(resource_id=asset_id, holder_id=body.holder_id, due_at=body.due_at, event_id=body.event_id))
+    kit.note(db, r, "out", f"To {who.name}", by=user.id, event_id=body.event_id)
     tell(db, [body.holder_id], f"You have {r.name}", "Please bring it back on time.", needs_ack=True)
     db.commit()
     return {"ok": True}
@@ -478,12 +495,18 @@ class ReturnAsset(BaseModel):
 def return_asset(club_id: int, asset_id: int, body: ReturnAsset, user: Me, db: DB):
     need_club(db, user, club_id, "lead")
     r = get_or_404(db, Resource, asset_id, "item", owner_club_id=club_id)
+    db.refresh(r, with_for_update=True)
     c = db.scalar(select(Custody).where(Custody.resource_id == asset_id, Custody.returned_at.is_(None)))
-    if c is None and r.status == "ok":
+    if c is None and r.status == "ok" and body.works:
         raise conflict("not_out", f"{r.name} isn't with anyone.")
     if c:
         c.returned_at, c.condition_note = now(), body.condition_note
-    r.status = "ok" if body.works else "out_of_service"
+        kit.note(db, r, "back", f"From {db.get(User, c.holder_id).name}" + (f". {body.condition_note}" if body.condition_note else ""), by=user.id, event_id=c.event_id)
+    was = r.status
+    if body.works and was != "ok":
+        kit.report(db, r, "repaired", "" if c else body.condition_note, by=user)
+    elif not body.works and was == "ok":
+        kit.report(db, r, "damaged", body.condition_note, by=user)
     db.commit()
     return {"ok": True}
 

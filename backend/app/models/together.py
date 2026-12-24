@@ -26,6 +26,14 @@ class Photo(Base):
     full: Mapped[bytes] = deferred(mapped_column(LargeBinary))
     thumb: Mapped[bytes] = deferred(mapped_column(LargeBinary))
     hidden: Mapped[bool] = mapped_column(default=False)
+    album_id: Mapped[int | None] = mapped_column(ForeignKey("albums.id", ondelete="SET NULL"), index=True)
+    category: Mapped[str] = mapped_column(default="other", server_default="other")
+    state: Mapped[str] = mapped_column(default="approved", server_default="approved")  # waiting | approved | rejected
+    featured: Mapped[bool] = mapped_column(default=False, server_default="false")
+    agreed: Mapped[bool] = mapped_column(default=False, server_default="false")  # the people in it said yes to it being public
+    credit: Mapped[str] = mapped_column(default="", server_default="")  # who took it, if not the person who added it
+    clip: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))  # a short video; the picture is then its cover
+    clip_type: Mapped[str] = mapped_column(default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     user: Mapped[User] = relationship()
 

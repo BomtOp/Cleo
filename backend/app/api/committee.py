@@ -18,6 +18,7 @@ from ..models import (
     Photo, Resource, Risk, RunItem, SwapRequest, Task, User)
 from ..services.notify import tell
 from ..services.pictures import shrink
+from ..services.report import spent_by_team
 from .clubs import get_or_404, names
 
 router = APIRouter(tags=["committee"])
@@ -259,13 +260,28 @@ def department(event_id: int, team_id: int, user: Me, db: DB):
     asks = db.scalars(select(Permission).where(Permission.event_id == e.id, Permission.status == "waiting", func.lower(Permission.holder).contains(t.name.lower()))).all()
     swaps = db.scalars(select(SwapRequest).join(Assignment).where(Assignment.task_id.in_([x.id for x in tasks]), SwapRequest.status == "agreed")).all() if manage else []
     return {
-        "id": t.id, "name": t.name, "can_manage": manage and e.status not in ("closed", "cancelled"), "done": sum(x.status in TASK_DONE for x in real), "jobs": len(real),
+        "id": t.id, "name": t.name, "looks_after": t.looks_after, "can_give": event_role(db, user, e) in MANAGE, "budget": next((s for s in spent_by_team(db, e) if s["id"] == t.id), None) if manage else None, "can_manage": manage and e.status not in ("closed", "cancelled"), "done": sum(x.status in TASK_DONE for x in real), "jobs": len(real),
         "people": [{**p, "now": "on a shift" if i in on else "free" if i in free else "away", "hours": round(hours[i], 1), "phone": contact[i].phone if i in contact else ""} for i, p in people.items()],
         "tasks": [{"id": x.id, "title": x.title, "status": x.status, "starts_at": x.starts_at, "ends_at": x.ends_at, "late": x.status not in TASK_DONE and x.ends_at < now(), "people_needed": x.people_needed,
                    "who": [a.user.name for a in shifts if a.task_id == x.id and a.status in ("accepted", "active", "completed")]} for x in tasks],
         "kit": [{"id": b.id, "name": n, "status": b.status, "starts_at": b.starts_at, "ends_at": b.ends_at} for b, n in kit],
         "waiting": [{"title": x.title, "detail": f"{x.decider} hasn't answered", "link": f"/events/{e.id}/permissions"} for x in asks]
         + [{"title": f"{s.assignment.user.name} wants to swap", "detail": s.assignment.task.title, "link": f"/events/{e.id}/crew"} for s in swaps]}
+
+
+class Duty(BaseModel):
+    area: Literal["", "photos", "guests", "sponsors", "money", "kit"]
+
+
+@router.put("/events/{event_id}/departments/{team_id}/area")
+def give_area(event_id: int, team_id: int, body: Duty, user: Me, db: DB):
+    """Let a department's head run one part of the whole event, such as its photos."""
+    e = get_event(db, user, event_id, *MANAGE)
+    t = get_or_404(db, EventTeam, team_id, "department", event_id=e.id)
+    t.looks_after = body.area
+    audit(db, "department_area", "event_team", t.id, f"{t.name}: {body.area or 'nothing extra'}", actor_id=user.id, event_id=e.id)
+    db.commit()
+    return {"ok": True}
 
 
 # ---- people

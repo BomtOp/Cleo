@@ -111,8 +111,9 @@ def send_email(to: str, n: Notification) -> None:
 
 def run_once() -> None:
     from .api import calendar, papers
+    from .services import kit
 
-    for job in (papers.chase, calendar.remind, expire_offers, free_unpaid_seats, spot_no_shows, escalate, push_out, deliver):
+    for job in (papers.chase, calendar.remind, kit.chase, expire_offers, free_unpaid_seats, spot_no_shows, escalate, push_out, deliver):
         with SessionLocal() as db:
             try:
                 job(db)

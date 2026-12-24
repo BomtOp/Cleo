@@ -34,6 +34,7 @@ class Event(Base):
     poster: Mapped[str] = mapped_column(default="", server_default="")  # the key of its photo
     price: Mapped[int] = mapped_column(default=0, server_default="0")  # whole rupees; 0 is free
     ideas_open: Mapped[bool] = mapped_column(default=False, server_default="false")  # the suggestion box
+    check_photos: Mapped[bool] = mapped_column(default=False, server_default="false")  # photos wait for a yes before others see them
     ideas_prompt: Mapped[str] = mapped_column(default="", server_default="")
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -63,6 +64,8 @@ class EventTeam(Base):
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
     name: Mapped[str]
     lead_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # What this department looks after for the whole event. Its head can then manage that part.
+    looks_after: Mapped[str] = mapped_column(default="", server_default="")  # photos | guests | sponsors | money | kit
 
 
 class Task(Base):
@@ -161,6 +164,11 @@ class Resource(Base):
     capacity: Mapped[int | None]
     location: Mapped[str] = mapped_column(default="")
     status: Mapped[str] = mapped_column(default="ok")  # ok | out_of_service
+    condition: Mapped[str] = mapped_column(default="good", server_default="good")  # new | good | worn | damaged | missing | repair
+    serial: Mapped[str] = mapped_column(default="", server_default="")
+    value: Mapped[int] = mapped_column(default=0, server_default="0")  # whole rupees, to replace it
+    check_every: Mapped[int] = mapped_column(default=0, server_default="0")  # days between check-ups, 0 for never
+    checked_at: Mapped[datetime | None]
 
 
 class Booking(Base):
@@ -198,6 +206,8 @@ class Custody(Base):
     due_at: Mapped[datetime]
     returned_at: Mapped[datetime | None]
     condition_note: Mapped[str] = mapped_column(default="")
+    event_id: Mapped[int | None] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"))
+    reminded_at: Mapped[datetime | None]
 
 
 class RunItem(Base):
@@ -271,6 +281,8 @@ class BudgetLine(Base):
     planned: Mapped[int] = mapped_column(default=0)  # whole rupees
     actual: Mapped[int] = mapped_column(default=0)
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id"))
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("event_teams.id", ondelete="SET NULL"))  # whose money it is
+    category: Mapped[str] = mapped_column(default="other", server_default="other")
 
 
 class SponsorDeliverable(Base):
@@ -281,6 +293,7 @@ class SponsorDeliverable(Base):
     title: Mapped[str]
     due_at: Mapped[datetime]
     done_at: Mapped[datetime | None]
+    proof: Mapped[str] = mapped_column(default="", server_default="")  # what was done, or a link that shows it
 
 
 class Runbook(Base):

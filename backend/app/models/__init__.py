@@ -1,3 +1,4 @@
+from .desks import *
 from .events import *
 from .office import *
 from .operations import *
