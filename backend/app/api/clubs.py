@@ -28,12 +28,17 @@ from ..models import (
     Custody,
     Event,
     EventClub,
+    EventReport,
+    Expense,
     Handover,
     HandoverItem,
     Incident,
+    Paper,
     RecruitmentDrive,
     Resource,
     Runbook,
+    SponsorDeliverable,
+    Sponsorship,
     Task,
     User,
 )
@@ -719,6 +724,17 @@ def start_handover(club_id: int, body: NewHandover, user: Me, db: DB):
         add("contact", f"{c.name} ({c.kind})", c.notes)
     for r in db.scalars(select(Runbook).where(Runbook.club_id == club_id)):
         add("runbook", r.title, r.content.get("lessons", ""))
+    # Money and promises outlive a committee, and so do the letters and reports the next one will want to copy.
+    for x, e in db.execute(select(Expense, Event).join(Event, Event.id == Expense.event_id).where(Event.club_id == club_id, or_(Expense.status == "waiting", (Expense.status == "approved") & Expense.pay_back))):
+        add("task", f"{'Answer the bill' if x.status == 'waiting' else 'Pay back'}: {x.what}, ₹{x.amount:,}", f"To {db.get(User, x.by_id).name}, for {e.name}")
+    for s, e in db.execute(select(Sponsorship, Event).join(Event, Event.id == Sponsorship.event_id).where(Event.club_id == club_id, Sponsorship.status == "agreed", Sponsorship.paid < Sponsorship.amount)):
+        add("task", f"{s.contact.name} still owes ₹{s.amount - s.paid:,}", f"For {e.name}")
+    for p, e in db.execute(select(SponsorDeliverable, Event).join(Event, Event.id == SponsorDeliverable.event_id).where(Event.club_id == club_id, SponsorDeliverable.done_at.is_(None))):
+        add("task", f"Promised to a sponsor: {p.title}", f"For {e.name}, by {p.due_at:%d %b %Y}")
+    letters = dict(db.execute(select(Paper.event_id, func.count()).join(Event, Event.id == Paper.event_id).where(Event.club_id == club_id, Paper.status == "approved").group_by(Paper.event_id)).all())
+    reports = dict(db.execute(select(EventReport.event_id, EventReport.status).join(Event, Event.id == EventReport.event_id).where(Event.club_id == club_id)).all())
+    for e in db.scalars(select(Event).where(Event.id.in_({*letters, *reports})).order_by(Event.starts_at)):
+        add("runbook", f"{e.name}: its papers", ". ".join(filter(None, [f"{letters[e.id]} approved letters under Plan, Permissions" if e.id in letters else "", f"Final report, {reports[e.id]}, under After" if e.id in reports else ""])))
     h = Handover(club_id=club_id, items=items, **body.model_dump())
     db.add(h)
     tell(db, [body.incoming_president_id], f"{club.name} is being handed to you", "Go through each item and tick it off.",

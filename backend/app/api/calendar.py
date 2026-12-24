@@ -12,7 +12,7 @@ from ..core.db import now
 from ..core.errors import forbidden, invalid, not_found
 from ..core.history import audit
 from ..core.idempotency import Key, once
-from ..core.permissions import INSIDE, MANAGE, PUBLIC, club_role, event_role, get_event, need_club, runs_team
+from ..core.permissions import INSIDE, MANAGE, PUBLIC, event_role, get_event, need_club, runs_team
 from ..core.security import DB, Me
 from ..models import (
     Assignment, Booking, CalendarEntry, Club, ClubMembership, Custody, Event, EventMember, EventPost, EventTeam, Paper, Permission, Registration, Resource, RunItem, SponsorDeliverable, Task, User)

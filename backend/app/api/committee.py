@@ -8,13 +8,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import exists, func, or_, select
 
 from ..core.db import now
-from ..core.errors import conflict, forbidden, invalid, not_found
+from ..core.errors import conflict, forbidden, invalid
 from ..core.history import INCIDENT_CLOSED, TASK_DONE, audit
 from ..core.idempotency import Key, once
 from ..core.permissions import INSIDE, MANAGE, club_role, event_role, get_event, need_club, runs_team
 from ..core.security import DB, Me
 from ..models import (
-    Assignment, Availability, Booking, BudgetLine, CalendarEntry, Club, ClubMembership, Committee, CommitteeRole, Event, EventClub, EventMember, EventPost, EventTeam, Incident, Paper, Permission,
+    Assignment, Availability, Booking, BudgetLine, CalendarEntry, Club, ClubMembership, Committee, CommitteeRole, Event, EventMember, EventPost, EventTeam, Incident, Paper, Permission,
     Photo, Resource, Risk, RunItem, SwapRequest, Task, User)
 from ..services.notify import tell
 from ..services.pictures import shrink
@@ -211,7 +211,7 @@ def remove_post(post_id: int, user: Me, db: DB):
 @router.get("/events/{event_id}/desk")
 def desk(event_id: int, user: Me, db: DB):
     """Everything the event's head needs to see at once. Every figure is counted from the records."""
-    from ..services import planning
+    from ..services import lifecycle, planning
 
     e = get_event(db, user, event_id, *MANAGE, "faculty")
     chart = committee(event_id, user, db)
@@ -233,6 +233,7 @@ def desk(event_id: int, user: Me, db: DB):
         "needs": [{"id": r.id, "name": r.name} for r in db.scalars(select(Resource).join(Booking).where(Booking.event_id == e.id, Booking.status.in_(("requested", "confirmed")), Resource.status != "ok"))],
         "coming": sorted(coming, key=lambda x: x["at"])[:5],
         "risks": [{"id": r.id, "title": r.title, "score": r.likelihood * r.impact, "fallback": r.fallback} for r in db.scalars(select(Risk).where(Risk.event_id == e.id, Risk.status != "closed").order_by((Risk.likelihood * Risk.impact).desc()).limit(3))],
+        "steps": lifecycle.steps(db, e) + [{"name": "Handover", "state": "todo", "note": "The next committee gets it all from the club's Handover page", "page": "", "club": e.club_id}],
         "problems": db.scalar(select(func.count()).select_from(Incident).where(Incident.event_id == e.id, Incident.status.not_in(INCIDENT_CLOSED))),
     }
 

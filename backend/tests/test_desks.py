@@ -297,3 +297,16 @@ def test_a_department_can_be_given_one_area(as_, db):
 def test_sample_photos_are_there(as_, db):
     as_("ananya")
     assert db.scalar(select(func.count()).select_from(Photo).where(Photo.kind == "album")) >= 10 and db.scalar(select(func.count()).select_from(Speaker)) > 0
+
+
+def test_the_desk_counts_every_step_and_a_handover_carries_the_money(as_, db):
+    ananya, tanvi = as_("ananya"), as_("tanvi")
+    fest = f"/events/{event(db)}"
+    steps = lambda: {s["name"]: s for s in ananya("GET", f"{fest}/desk", 200)["steps"]}
+    before = steps()
+    assert before["The idea"]["state"] == "ok" and before["Handover"]["club"] == 1
+    tanvi("POST", f"{fest}/expenses", 201, json={"what": "Ice, 10 bags", "amount": 300})
+    assert before["Budget"]["note"] != steps()["Budget"]["note"]
+    h = ananya("POST", "/clubs/1/handovers", 201, json={"incoming_president_id": db.scalar(select(User.id).where(User.email.like("farhan%"))), "label": "2027-28"})
+    assert any("Ice, 10 bags" in i["title"] for i in h["items"])
+    assert any(i["title"].startswith("Promised to a sponsor") for i in h["items"])

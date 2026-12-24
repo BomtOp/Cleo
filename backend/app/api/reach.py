@@ -34,7 +34,6 @@ from ..services.crew import organisers
 from ..services.notify import tell
 from ..services.pictures import shrink
 from ..services.planning import lock_event
-from .clubs import get_or_404
 from .events import rating
 from .identity import _throttle
 from .photos import Upload, open_event

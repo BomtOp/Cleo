@@ -11,7 +11,7 @@ from ..core.history import record
 from ..core.idempotency import Key, once
 from ..core.permissions import MANAGE, event_role, get_event
 from ..core.security import DB, Me
-from ..models import AlertReceipt, Complaint, Event, EventAlert, EventTeam, Helpline, User
+from ..models import AlertReceipt, Complaint, Event, EventAlert, EventTeam, Helpline
 from ..services import recovery
 from ..services.alerts import announce, confirm, recipients, showing
 from ..services.crew import organisers
