@@ -1,5 +1,5 @@
 'use client';
-import { away, first, plural, type Passport, type Shift, type ShiftNote, status, time, timeFull, when } from '@cleo/shared';
+import { away, first, type Shift, type ShiftNote, status, time, timeFull, when } from '@cleo/shared';
 import { useState } from 'react';
 import { PeopleSearch } from '../parts/people-search';
 import { Swipe } from '@/components/swipe';
@@ -13,7 +13,6 @@ export default function MyShifts() {
   const me = useMe();
   const read = useApi<Shift[]>('/me/shifts');
   const swaps = useApi<Swap[]>('/me/swaps');
-  const pass = useApi<Passport>('/me/passport');
   const { act, error, busy } = useAct();
   const all = read.data ?? [];
   const offers = all.filter((s) => s.status === 'offered');
@@ -22,17 +21,13 @@ export default function MyShifts() {
   const next = now[0] ?? later[0];
   const title = offers.length ? 'Can you do this?' : now.length ? "You're checked in" : later.length ? `Next: ${later[0].task.title}` : swaps.data?.length ? 'Can you swap?' : 'No shifts yet';
   return (
-    <Screen title={title} needs={[me, read, swaps, pass]} scene={me.data && <Set><Person id={me.data.id} x={18} name={first(me.data.name)} wave={!!offers.length} /></Set>}>
+    <Screen title={title} needs={[me, read, swaps]} scene={me.data && <Set><Person id={me.data.id} x={18} name={first(me.data.name)} wave={!!offers.length} /></Set>}>
       <Stack>
         {offers.map((s, i) => <Offer key={s.id} s={s} go={!i} />)}
         {swaps.data?.map((s) => <Panel key={s.id} title={`${first(s.from)} asks for a swap`}><Big>{s.task}, {time(s.starts_at)} to {timeFull(s.ends_at)}.</Big>{s.reason && <P>“{s.reason}”</P>}<Small>An organiser has the last word.</Small><Oops>{error}</Oops>
           <Acts><Btn small busy={busy} onClick={() => act(() => api.post(`/swaps/${s.id}/answer`, { accept: false }), `${first(s.from)} keeps it`)}>Can't</Btn><Btn go={!offers.length} busy={busy} onClick={() => act(() => api.post(`/swaps/${s.id}/answer`, { accept: true }), 'Thanks. Waiting for an organiser')}>I'll take it</Btn></Acts></Panel>)}
         {[...now, ...later].map((s) => <Mine key={s.id} s={s} go={!offers.length && !swaps.data?.length && s === next} />)}
         {!all.length && !swaps.data?.length && <Panel><Big>Say when you're free and what you're good at. Organisers will ask you.</Big><Acts><Btn go href="/me/profile">Set my hours</Btn></Acts></Panel>}
-      </Stack>
-      <Stack>
-        <Panel title="You"><Rows><Row title="Your avatar" detail="Hair, clothes and a silly hat if you like" end={<TextLink href="/me/avatar">Dress up</TextLink>} /><Row title="Free times and skills" detail="What organisers see when they need someone" end={<TextLink href="/me/profile">Edit</TextLink>} /><Row title="Tickets" detail="Your QR for the door" end={<TextLink href="/me/tickets">Open</TextLink>} />
-          <Row title={pass.data?.events ? `${plural(pass.data.events, 'event')}, ${pass.data.hours} hours` : 'Your record'} detail="Proof of what you've done, for your CV" end={<TextLink href="/me/passport">Open</TextLink>} /></Rows></Panel>
       </Stack>
     </Screen>
   );

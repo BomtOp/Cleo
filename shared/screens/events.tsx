@@ -13,10 +13,9 @@ export default function Events() {
   const soon = all.filter((e) => !['closed', 'cancelled'].includes(e.status)).sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live'));
   const past = all.filter((e) => e.status === 'closed').reverse();
   const leads = me.data?.clubs.some((c) => ['president', 'lead'].includes(c.role));
-  const live = soon.filter((e) => e.status === 'live').length;
   const wall = (list: EventOut[]) => <Wall>{list.map((e) => <Poster key={e.id} e={{ ...e, colour: e.club.colour }} href={`/events/${e.id}`} />)}</Wall>;
   return (
-    <Screen title={live ? `${live} on right now` : "What's on"} needs={[events, me]}
+    <Screen title="Events" needs={[events, me]}
       empty={!all.length && { title: 'Nothing on yet', say: leads ? 'Plan the first event and it shows up here.' : "When a club's event is approved, you'll find it here.", action: leads ? <Btn go href="/events/new">Plan an event</Btn> : <Btn go href="/clubs">Look at the clubs</Btn> }}>
       <Stack><Deck events={soon} />{leads && <Panel title="Got an idea?"><Acts><Btn href="/events/new">Plan an event</Btn></Acts></Panel>}</Stack>
       <Stack>

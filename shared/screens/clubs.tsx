@@ -8,7 +8,7 @@ import { useApi } from '@/lib/data';
 export default function Clubs() {
   const read = useApi<ClubRow[]>('/clubs');
   return (
-    <Screen title="Find your people" needs={[read]}>
+    <Screen title="Clubs" needs={[read]}>
       <Panel title="Every club">{read.data && <ClubList clubs={read.data} />}<Acts><Btn href="/clubs/new">Start a club</Btn></Acts></Panel>
     </Screen>
   );
