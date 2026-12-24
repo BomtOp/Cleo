@@ -194,3 +194,13 @@ export type LivePoll = {
 };
 export type QaBoard = { can_manage: boolean; speakers: { id: number; name: string }[]; questions: LiveQuestion[]; polls: LivePoll[] };
 export type ShiftNote = { id: number; text: string; urgent: boolean; by: string; resolved: boolean; created_at: string };
+export type RadioChannel = { id: string; label: string };
+export type RadioPeer = { id: number; name: string; in_call: boolean; muted: boolean; me: boolean };
+export type RadioTx = {
+  id: number; kind: 'voice' | 'code' | 'text'; text: string; priority: boolean; duration_ms: number;
+  has_audio: boolean; by: string; user_id: number; mine: boolean; created_at: string;
+};
+export type RadioState = {
+  channel: string; channels: RadioChannel[]; can_priority: boolean; me: { id: number; name: string };
+  online: RadioPeer[]; in_call_count: number; transmissions: RadioTx[];
+};

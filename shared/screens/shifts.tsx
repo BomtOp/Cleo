@@ -53,7 +53,7 @@ function Mine({ s, go }: { s: Shift; go: boolean }) {
   const job = (to: string, said: string, reason = '') => act(() => api.post(`/events/${s.event.id}/tasks/${s.task.id}/status`, { to, reason }), said);
   return <Panel title={<Flex>{s.task.title} <Tag is={mark}>{word}</Tag></Flex>}>
     <Big>{when(s.starts_at)} to {timeFull(s.ends_at)}.</Big><P><NameLink href={`/events/${s.event.id}`}>{s.event.name}</NameLink>{s.task.team && `, ${s.task.team} team`}. {s.task.description}</P>
-    {here && <Small>You checked in {away(s.checked_in_at!)}.</Small>}<TextLink href={`/events/${s.event.id}/chat`}>Crew chat</TextLink><Oops>{error}</Oops>
+    {here && <Small>You checked in {away(s.checked_in_at!)}.</Small>}<Acts><TextLink href={`/events/${s.event.id}/chat`}>Crew chat</TextLink><TextLink href={`/events/${s.event.id}/radio`}>Team Radio</TextLink></Acts><Oops>{error}</Oops>
     {!here ? <Acts><Btn go={go} busy={busy} onClick={() => act(() => api.post(`/shifts/${s.id}/check-in`), "They can see you're here")}>I'm here</Btn></Acts>
       : <Acts>{s.task.status === 'in_progress' ? <Btn go={go} busy={busy} onClick={() => job('completed', 'Done. Nice work')}>It's done</Btn> : ['accepted', 'blocked', 'reopened'].includes(s.task.status) && <Btn go={go} busy={busy} onClick={() => job('in_progress', 'Under way')}>Start the job</Btn>}</Acts>}
     {here && s.task.status === 'in_progress' && <More label="I'm stuck"><Field label="What's stopping you?" value={why} set={setWhy} maxLength={300} /><Acts><Btn disabled={!why.trim()} onClick={() => job('blocked', 'The organisers know', why)}>Tell them</Btn></Acts></More>}

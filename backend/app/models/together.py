@@ -237,3 +237,49 @@ class ShiftNote(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     user: Mapped[User] = relationship()
 
+
+class RadioTransmission(Base):
+    """A walkie-talkie push-to-talk voice clip, quick code, or radio note on an event channel."""
+
+    __tablename__ = "radio_transmissions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = _event()
+    channel: Mapped[str] = mapped_column(default="all", index=True)
+    user_id: Mapped[int] = _user()
+    kind: Mapped[str] = mapped_column(default="voice")  # voice | code | text
+    text: Mapped[str] = mapped_column(default="")
+    priority: Mapped[bool] = mapped_column(default=False)
+    mime_type: Mapped[str] = mapped_column(default="")
+    duration_ms: Mapped[int] = mapped_column(default=0)
+    audio: Mapped[bytes | None] = deferred(mapped_column(LargeBinary, nullable=True))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    user: Mapped[User] = relationship()
+
+
+class RadioPresence(Base):
+    """Who is currently tuned into a radio channel or active in a voice call."""
+
+    __tablename__ = "radio_presence"
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = _user(primary_key=True)
+    channel: Mapped[str] = mapped_column(default="all")
+    in_call: Mapped[bool] = mapped_column(default=False)
+    muted: Mapped[bool] = mapped_column(default=False)
+    seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    user: Mapped[User] = relationship()
+
+
+class RadioSignal(Base):
+    """Ephemeral WebRTC signaling messages (SDP offer/answer and ICE candidates) for instant team voice calls."""
+
+    __tablename__ = "radio_signals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = _event()
+    channel: Mapped[str] = mapped_column(index=True)
+    from_user_id: Mapped[int] = _user()
+    to_user_id: Mapped[int] = _user(index=True)
+    kind: Mapped[str]  # offer | answer | ice
+    payload: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
