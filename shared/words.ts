@@ -47,9 +47,12 @@ const OTHER: Record<string, [Status, string]> = {
   accepted: ['ok', 'Said yes'], shortlisted: ['time', 'Shortlisted'], interview: ['time', 'Interview'], applied: ['time', 'New'],
   awaiting_approval: ['time', 'Waiting for you'], failed: ['bad', "Didn't work"], stale: ['time', 'Out of date'], closed: ['ok', 'Closed'],
 };
-export type Words = 'task' | 'shift' | 'incident' | 'event' | 'other';
+const PAPER: Record<string, [Status, string]> = {
+  draft: ['time', 'Not sent'], submitted: ['time', 'Sent'], under_review: ['time', 'Being read'], approved: ['ok', 'Approved'], rejected: ['bad', 'Turned down'], revision: ['bad', 'Needs changes'],
+};
+export type Words = 'paper' | 'task' | 'shift' | 'incident' | 'event' | 'other';
 export function status(kind: Words, code: string): [Status, string] {
-  const table = { task: TASK, shift: SHIFT, incident: INCIDENT, event: EVENT, other: OTHER }[kind];
+  const table = { task: TASK, shift: SHIFT, incident: INCIDENT, event: EVENT, other: OTHER, paper: PAPER }[kind];
   return table[code] ?? OTHER[code] ?? EVENT[code] ?? ['time', cap(code.replace(/_/g, ' '))];
 }
 

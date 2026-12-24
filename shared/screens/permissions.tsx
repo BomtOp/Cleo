@@ -1,6 +1,7 @@
 'use client';
 import { away, type Permission, when } from '@cleo/shared';
 import { useState } from 'react';
+import { Letters } from '../parts/letters';
 import { PeopleSearch } from '../parts/people-search';
 import { Screen } from '@/components/screen';
 import { Acts, Btn, Field, Form, fromLocal, Group, Meter, More, None, Nums, Oops, Panel, Pick, Picks, Row, Rows, Small, Stack, Submit, Switch, Tag, TextBtn, TextLink, toLocal } from '@/components/ui';
@@ -25,7 +26,8 @@ export default function Permissions() {
   return (
     <Screen title={no.length ? `${no.length} turned down` : wait.length ? `Waiting on ${wait.length}` : 'All clear'} event={event.data} needs={[event, read]} wide>
       <Stack>
-        <Panel title="Where we stand"><Nums items={[[got.length, 'got it'], [wait.length, 'waiting'], [no.length, 'turned down']]} /><Meter part={got.length} of={rows.length} label={`${got.length} of ${rows.length} granted`} />
+        <Letters id={id} crew={event.data?.my_role === 'crew'} />
+        <Panel title="Quick yes or no"><Nums items={[[got.length, 'got it'], [wait.length, 'waiting'], [no.length, 'turned down']]} /><Meter part={got.length} of={rows.length} label={`${got.length} of ${rows.length} granted`} />
           {holders.length > 1 && <Field label="Show" value={who} set={setWho} options={[['', 'Everyone'], ...holders.map((h): [string, string] => [h, h])]} />}</Panel>
         {!!no.length && <Panel title="Turned down"><Rows>{no.map((p, i) => <Line key={p.id ?? `n${i}`} p={p} />)}</Rows></Panel>}
         <Panel title="Waiting">{wait.length ? <Rows>{wait.map((p, i) => <Line key={p.id ?? `w${i}`} p={p} />)}</Rows> : <None>Nobody is waiting on an answer.</None>}</Panel>
@@ -71,5 +73,5 @@ function Ask({ id }: { id: number }) {
       : <Group><Field label="Who decides?" value={f.decider} set={(decider) => setF({ ...f, decider })} maxLength={80} placeholder="Fire station officer" /><Small>You write down what they said, and your name stays next to it.</Small></Group>}
     <Field label="Anything they should know (optional)" area value={f.detail} set={(detail) => setF({ ...f, detail })} maxLength={500} />
     <Switch on={dated} set={setDated}>There's a deadline</Switch>{dated && <Field label="Needed by" type="datetime-local" value={f.due} set={(due) => setF({ ...f, due })} />}
-    <Oops>{error}</Oops><Acts><Submit go busy={busy} disabled={on ? !person : f.decider.trim().length < 2}>{`Ask${on && person ? ` ${person.name.split(' ')[0]}` : ''}`}</Submit></Acts></Form></Panel>;
+    <Oops>{error}</Oops><Acts><Submit busy={busy} disabled={on ? !person : f.decider.trim().length < 2}>{`Ask${on && person ? ` ${person.name.split(' ')[0]}` : ''}`}</Submit></Acts></Form></Panel>;
 }

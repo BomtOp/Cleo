@@ -97,6 +97,12 @@ export function useBuzz(): { on: boolean; ask: () => void } | null {
   };
 }
 
+/** Save a file from Cleo: a letter, a report, a bill. The backend gives a link that lasts ten minutes. */
+export async function download(kind: string, id: number) {
+  const { path } = await api.post<{ path: string }>(`/files/${kind}/${id}`);
+  location.href = `/api${path}`; // it arrives as an attachment, so the page stays
+}
+
 export const site = () => location.origin;
 /** Open another site, such as WhatsApp's own share page. */
 export const openOut = (url: string) => { window.open(url, '_blank', 'noopener,noreferrer'); };

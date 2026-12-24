@@ -60,6 +60,20 @@ export function PickPhoto({ children, go, busy, pick }: { children: ReactNode; g
       if (file) pack(file).then(pick, () => toast("That file isn't a picture we can open"));
     }} /></label>;
 }
+/** A PDF or a picture of a paper, up to 5 MB. */
+export function PickFile({ children, go, busy, pick }: { children: ReactNode; go?: boolean; busy?: boolean; pick: (data: string, name: string) => void }) {
+  return <label className={`btn pickphoto ${go ? 'go' : ''}`} aria-busy={busy}>{children}
+    <input type="file" accept="application/pdf,image/jpeg,image/png" disabled={busy} onChange={(e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) return toast('That file is too big. Try one under 5 MB');
+      const read = new FileReader();
+      read.onload = () => pick(String(read.result), file.name);
+      read.onerror = () => toast("Couldn't read that file");
+      read.readAsDataURL(file);
+    }} /></label>;
+}
 // eslint-disable-next-line @next/next/no-img-element
 export const Preview = ({ data, alt }: { data: string; alt: string }) => <img className="preview" src={data} alt={alt} />;
 export function Snaps({ list, open }: { list: Snap[]; open: (id: number) => void }) {

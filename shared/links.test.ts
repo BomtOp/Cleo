@@ -20,7 +20,7 @@ test('a page belongs to one section, and few enough to read at a glance', () => 
   for (const list of sets) {
     const pages = all(list).map((p) => p.href);
     assert.equal(new Set(pages).size, pages.length);
-    assert.ok(list.length <= 6 && list.every((s) => s.pages.length <= 6));
+    assert.ok(list.length <= 7 && list.every((s) => s.pages.length <= 6));
   }
 });
 

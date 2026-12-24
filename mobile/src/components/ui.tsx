@@ -1,10 +1,10 @@
 /** The phone app's building blocks: the same names and props as the website's, so screens can be shared. */
 import { type Look, mark, type Mood, person, pixel, type Status, tokens, useLook } from '@cleo/shared';
 import { useId as useReactId, Children, createContext, Fragment, isValidElement, memo, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, PanResponder, Pressable, ScrollView, type StyleProp, StyleSheet, Text, TextInput, type TextStyle, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, Modal, PanResponder, Pressable, ScrollView, type StyleProp, StyleSheet, Text, TextInput, type TextStyle, View, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import useSWR from 'swr';
-import { site } from '@/lib/data';
+import { photoUrl, site } from '@/lib/data';
 import { open } from '@/lib/route';
 import { getToken, keep } from '@/lib/store';
 
@@ -36,7 +36,11 @@ const pose = (xml: string, arms: Arms) => {
 export const Figure = memo(function Figure({ look, mood = 'happy', arms = 'down' }: { look: Look; mood?: Mood; arms?: Arms }) {
   return <Svg xml={pose(person(look, mood), arms)} w={100} h={130} />;
 });
-export const Face = ({ id }: { id: number }) => <View style={s.face}><View style={{ marginTop: 1, marginLeft: -6 }}><Svg xml={person(useLook(id))} w={52} h={68} /></View></View>;
+/** Their own photo if they've added one, otherwise their character. */
+export function Face({ id, photo }: { id: number; photo?: string }) {
+  const look = useLook(id);
+  return <View style={s.face}>{photo ? <Image source={{ uri: photoUrl(photo, true) }} style={{ width: '100%', height: '100%' }} /> : <View style={{ marginTop: 1, marginLeft: -6 }}><Svg xml={person(look)} w={52} h={68} /></View>}</View>;
+}
 export const Walker = ({ colour, step = 0 }: { colour: string; step?: number }) => <Svg xml={pixel(colour).split('</svg>')[step] + '</svg>'} w={33} h={48} />;
 
 /* ---- text ---- */
@@ -140,14 +144,24 @@ export const Nums = ({ items }: { items: [string | number, string][] }) => <View
 export const Meter = ({ part, of, label }: { part: number; of: number; label: string }) => (
   <View style={s.meter} accessible accessibilityRole="progressbar" accessibilityLabel={label}><View style={{ width: `${Math.min(100, of ? (part / of) * 100 : 0)}%`, height: '100%', backgroundColor: part > of ? c.trouble : c.ready, borderRightWidth: 2.5, borderColor: c.ink }} /></View>
 );
-export const MonthGrid = ({ blanks, days, choose }: { blanks: number; days: { n: number; kind: string; today: boolean }[]; choose?: (n: number) => void }) => (
+export const MonthGrid = ({ blanks, days, choose }: { blanks: number; days: { n: number; kind: string; today: boolean; count?: number; on?: boolean }[]; choose?: (n: number) => void }) => (
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
     {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <Text key={i} style={[s.day, s.small]}>{d}</Text>)}
     {Array.from({ length: blanks }, (_, i) => <View key={`b${i}`} style={s.day} />)}
     {days.map((d) => <Pressable key={d.n} style={s.day} disabled={!choose} onPress={() => choose?.(d.n)} accessibilityRole={choose ? 'button' : undefined}>
-      <View style={[s.dayIn, d.kind === 'ev' && { backgroundColor: c.ready, borderColor: c.ink }, d.kind === 'due' && { backgroundColor: c.trouble, borderRadius: 20 }, d.today && { borderColor: c.ink }]}><Text style={s.tag}>{d.n}</Text></View></Pressable>)}
+      <View style={[s.dayIn, d.kind === 'ev' && { backgroundColor: c.ready, borderColor: c.ink }, d.kind === 'due' && { backgroundColor: c.trouble, borderRadius: 20 }, d.kind === 'ac' && { backgroundColor: c.sand }, (d.today || d.on) && { borderColor: c.ink }, d.on && { borderWidth: 4 }]}><Text style={s.tag}>{d.n}</Text></View></Pressable>)}
   </View>
 );
+/** A chart of who answers to whom. A card folds away the people under it. */
+export const Tree = ({ children }: Kids) => <View style={{ gap: 12 }}>{children}</View>;
+export function Branch({ card, under, children }: { card: ReactNode; under: number; wide?: boolean; children?: ReactNode }) {
+  const [on, set] = useState(true);
+  return <View>
+    <View style={{ borderWidth: 2.5, borderColor: c.ink, borderRadius: tokens.radius.button, backgroundColor: '#fff', paddingHorizontal: 12 }}>{card}</View>
+    {!!under && <><Pressable style={{ minHeight: 44, justifyContent: 'center', marginLeft: 14 }} onPress={() => set(!on)} accessibilityRole="button" accessibilityState={{ expanded: on }}><Text style={s.small}>{`${on ? '−' : '+'} ${under === 1 ? '1 person' : `${under} people`} under them`}</Text></Pressable>
+      {on && <View style={{ marginLeft: 12, paddingLeft: 12, borderLeftWidth: 3, borderColor: c.ink, gap: 12 }}>{children}</View>}</>}
+  </View>;
+}
 
 /* ---- things to press ---- */
 type BtnProps = { go?: boolean | null | 0; small?: boolean; href?: string; busy?: boolean; disabled?: boolean; onClick?: () => void; children: ReactNode };

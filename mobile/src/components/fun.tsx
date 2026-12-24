@@ -1,6 +1,8 @@
 /** Posters, photos, chat and the playful parts. Same names and props as the website's. */
 import { type Alert, away, CLEO, clubColour, date, first, INK, type Look, lookFor, type Mood, person, type PosterOf, posterArt, type Snap, type Stamp, timeFull, tokens } from '@cleo/shared';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { Children, type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -66,6 +68,25 @@ export function PickPhoto({ children, go, busy, pick }: { children: ReactNode; g
       if (base64) pick(base64.startsWith('data:') ? base64 : `data:image/jpeg;base64,${base64}`);
     } catch {
       toast("That file isn't a picture we can open");
+    } finally {
+      setWorking(false);
+    }
+  };
+  return <Btn go={go} busy={busy || working} onClick={choose}>{children}</Btn>;
+}
+/** A PDF or a picture of a paper, up to 5 MB. */
+export function PickFile({ children, go, busy, pick }: { children: ReactNode; go?: boolean; busy?: boolean; pick: (data: string, name: string) => void }) {
+  const [working, setWorking] = useState(false);
+  const choose = async () => {
+    setWorking(true);
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/jpeg', 'image/png'], copyToCacheDirectory: true, base64: true });
+      if (r.canceled) return;
+      const f = r.assets[0];
+      if ((f.size ?? 0) > 5 * 1024 * 1024) return toast('That file is too big. Try one under 5 MB');
+      pick(f.base64 ?? (await new File(f.uri).base64()), f.name);
+    } catch {
+      toast("Couldn't read that file");
     } finally {
       setWorking(false);
     }

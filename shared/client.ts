@@ -58,8 +58,8 @@ export function makeHooks(api: Api, keep?: (path: string, data: unknown) => void
     });
   }
   const useMe = () => useApi<Me>('/me');
-  const useEvent = (id: number) => useApi<EventDetail>(`/events/${id}`);
-  const useClub = (id: number) => useApi<Club>(`/clubs/${id}`);
+  const useEvent = (id: number | undefined) => useApi<EventDetail>(id === undefined ? null : `/events/${id}`);
+  const useClub = (id: number | undefined) => useApi<Club>(id === undefined ? null : `/clubs/${id}`);
 
   /** Messages for this person. When one arrives while they're here, `ring` is called with it. */
   function useNews(signedIn: boolean, ring: (n: Notifications['items'][number]) => void): Notifications | undefined {

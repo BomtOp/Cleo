@@ -22,12 +22,13 @@ export function eventSections({ id, my_role }: Spot): Section[] {
   ];
   const office = lead || faculty;
   return [
-    { name: 'Overview', pages: [to('Overview')] },
-    { name: 'Plan', pages: [to('Tasks', 'plan'), to('Programme', 'schedule'), to('Rooms and kit', 'resources'), to('Permissions', 'permissions'), ...(office ? [to('Budget', 'money'), to('Risks', 'risks')] : [])] },
-    { name: 'Crew', pages: [to('Shifts', 'crew'), to('Chat', 'chat'), ...(office ? [to('Team and approval', 'team')] : [])] },
+    { name: 'Overview', pages: [to('Overview'), ...(office ? [to('Dashboard', 'desk')] : [])] },
+    { name: 'Plan', pages: [to('Tasks', 'plan'), to('Programme', 'schedule'), to('Calendar', 'calendar'), to('Rooms and kit', 'resources'), to('Permissions', 'permissions'), ...(office ? [to('Risks', 'risks')] : [])] },
+    { name: 'Crew', pages: [to('Shifts', 'crew'), to('Committee', 'committee'), to('Chat', 'chat'), ...(office ? [to('Team and approval', 'team')] : [])] },
     { name: 'Live', pages: [to('Problems', 'incidents'), to('Report a problem', 'report'), ...(lead ? [to('Announce', 'alerts')] : []), ...(faculty ? [] : [to('Check-in', 'door')]), to('Live Q&A', 'qa'), to('Map', 'map')] },
-    { name: 'Guests', pages: [to('Event page', 'page'), to('Speakers', 'speakers'), lead ? to('Questions', 'questions') : to('Ask Cleo', 'ask'), to('Ideas', 'ideas'), ...(office ? [to('Sales', 'payments')] : []), to('Help desk', 'help')] },
-    { name: 'After', pages: [to('History', 'notes'), to('Photos', 'album'), to('Reviews', 'reviews')] },
+    { name: 'Guests', pages: [to('Event page', 'page'), to('Speakers', 'speakers'), lead ? to('Questions', 'questions') : to('Ask Cleo', 'ask'), to('Ideas', 'ideas'), to('Help desk', 'help')] },
+    ...(office ? [{ name: 'Money', pages: [to('Budget', 'money'), to('Sales', 'payments')] }] : []),
+    { name: 'After', pages: [...(office ? [to('Final report', 'final-report')] : []), to('History', 'notes'), to('Photos', 'album'), to('Reviews', 'reviews')] },
   ];
 }
 export function clubSections({ id, my_role }: Spot): Section[] {
@@ -36,9 +37,9 @@ export function clubSections({ id, my_role }: Spot): Section[] {
   const lead = my_role !== 'member';
   return [
     { name: 'About', pages: [to('About')] },
-    { name: 'Tasks', pages: [to('Tasks', 'board')] },
+    { name: 'Tasks', pages: [to('Tasks', 'board'), to('Calendar', 'calendar')] },
     { name: 'Kit', pages: [to('Kit', 'assets')] },
-    ...(lead ? [{ name: 'People', pages: [to('Recruitment', 'recruitment'), to('Other clubs', 'network')] }] : []),
+    { name: 'People', pages: [to('Committee', 'committee'), ...(lead ? [to('Recruitment', 'recruitment'), to('Other clubs', 'network')] : [])] },
     { name: 'Records', pages: [to('Past events', 'memory'), to('Handover', 'handover')] },
   ];
 }
@@ -68,7 +69,7 @@ const under = (path: string, href: string) => path === href || path.startsWith(`
 
 /** Where this page is, and how to get out of it. */
 export function wayfind(path: string, { event, club, student }: { event?: Spot; club?: Spot; student?: boolean } = {}): Way {
-  const tab = under(path, '/events') ? '/events' : under(path, '/clubs') ? '/clubs' : path === '/inbox' ? '/inbox' : under(path, '/me') || path === '/approvals' ? '/me' : '/campus';
+  const tab = event || under(path, '/events') || path === '/calendar' ? '/events' : club || under(path, '/clubs') ? '/clubs' : path === '/inbox' ? '/inbox' : under(path, '/me') || path === '/approvals' ? '/me' : '/campus';
   const mine = tab === '/me';
   const sections = event ? eventSections(event) : club ? clubSections(club) : mine ? mySections(student) : [];
   // The longest address that this page is under wins, so a single problem belongs to Problems.

@@ -12,7 +12,7 @@ from ..core.history import audit
 from ..core.idempotency import Key, once
 from ..core.permissions import INSIDE, MANAGE, event_role, get_event
 from ..core.security import DB, Me
-from ..models import Booking, Club, Document, Event, Institution, Paper, PaperStep, Resource, Speaker, User
+from ..models import Booking, Club, Document, Event, Institution, Paper, PaperStep, Permission, Resource, Speaker, User
 from ..services import pdf
 from ..services.crew import organisers
 from ..services.files import files_of, keep
@@ -304,6 +304,23 @@ def letter_pdf(db, user: User, item: int):
     state = {"draft": "Draft, not sent yet", "submitted": "Sent", "under_review": "Being read", "approved": "Approved", "rejected": "Turned down", "revision": "Being changed"}[p.status]
     return f"{p.title}.pdf", "application/pdf", lambda: pdf.letter(
         inst, ref=ref, on=p.submitted_at or now(), to=p.addressed_to, subject=p.title, body=p.body, club=club, signed=signed, noc=p.kind == "noc", state=f"{state}. Version {p.version}")
+
+
+@download("passport")
+def passport_pdf(db, user: User, item: int):
+    """The Event Permission Passport: every permission an event asked for, on one page to carry on the day."""
+    e = get_event(db, user, item, *INSIDE)
+    club, inst = db.get(Club, e.club_id).name, db.get(Institution, e.institution_id)
+
+    def make() -> bytes:
+        said = {"approved": "Approved", "granted": "Approved", "rejected": "Turned down", "denied": "Turned down", "revision": "Needs changes", "draft": "Not sent"}
+        rows = [[p.title, p.addressed_to, said.get(p.status, "Waiting"), pdf.day(p.decided_at) if p.decided_at else ""] for p in db.scalars(select(Paper).where(Paper.event_id == e.id).order_by(Paper.id))]
+        rows += [[p.title, p.decider, said.get(p.status, "Waiting"), pdf.day(p.decided_at) if p.decided_at else ""] for p in db.scalars(select(Permission).where(Permission.event_id == e.id).order_by(Permission.id))]
+        yes = sum(r[2] == "Approved" for r in rows)
+        story = [pdf.p("Permission passport", pdf.H1), pdf.p(f"{e.name}, {pdf.day(e.starts_at)}", pdf.H2), pdf.p(f"{yes} of {len(rows)} permissions approved. Printed {pdf.day(now())}, {pdf.clock(now())}."), pdf.Spacer(1, 8)]
+        story += [pdf.table(["Permission", "From", "Answer", "On"], rows, [5, 3.5, 2, 2.4])] if rows else [pdf.p("Nothing has been asked for yet.")]
+        return pdf.page(inst, f"Permission passport, {e.name}", story, club=club, foot=f"{e.name}. Check Cleo for the latest answers.")
+    return f"{e.name} permission passport.pdf", "application/pdf", make
 
 
 OWNERS["paper"] = lambda db, user, item: find(db, user, item)

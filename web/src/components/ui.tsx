@@ -2,6 +2,7 @@
 import { type Look, mark, type Mood, person, pixel, type Status, useLook } from '@cleo/shared';
 import Link from 'next/link';
 import { type ReactNode, useId } from 'react';
+import { photoUrl } from '@/lib/data';
 
 /** Our own drawings, never anything typed by a person, so setting HTML is safe here. */
 const Svg = ({ html, className }: { html: string; className?: string }) => <span className={className} aria-hidden dangerouslySetInnerHTML={{ __html: html }} />;
@@ -9,7 +10,12 @@ const Svg = ({ html, className }: { html: string; className?: string }) => <span
 export const Mark = ({ is }: { is: Status }) => <Svg className="mark" html={mark(is)} />;
 export const Tag = ({ is, children }: { is: Status; children: ReactNode }) => <span className="tag"><Mark is={is} />{children}</span>;
 export const Figure = ({ look, mood = 'happy', className = '' }: { look: Look; mood?: Mood; className?: string }) => <Svg className={`fig ${className}`} html={person(look, mood)} />;
-export const Face = ({ id }: { id: number }) => <Svg className="face" html={person(useLook(id))} />;
+/** Their own photo if they've added one, otherwise their character. */
+export function Face({ id, photo }: { id: number; photo?: string }) {
+  const look = useLook(id);
+  // eslint-disable-next-line @next/next/no-img-element
+  return photo ? <img className="face" src={photoUrl(photo, true)} alt="" /> : <Svg className="face" html={person(look)} />;
+}
 export const Walker = ({ colour }: { colour: string }) => <Svg className="px" html={pixel(colour)} />;
 
 /** The website's building blocks. The phone app has the same names with the same props, so screens can be shared. */
@@ -107,9 +113,15 @@ export const Slider = ({ label, say, min, max, step, value, set, ends }: { label
 export const Qr = ({ code }: { code: string }) => <><img className="qr" src={`/api/me/tickets/${code}/qr.svg`} alt={`QR code for ticket ${code}`} width={260} height={260} /><p className="code">{code}</p></>;
 /** The backend marks the matching words with [[ ]]. */
 export const Marked = ({ text }: { text: string }) => <>{text.split(/\[\[|\]\]/).map((s, i) => (i % 2 ? <mark key={i}>{s}</mark> : s))}</>;
-export const MonthGrid = ({ blanks, days }: { blanks: number; days: { n: number; kind: string; today: boolean }[] }) => (
-  <div className="month" aria-hidden>{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <small key={i}>{d}</small>)}{Array.from({ length: blanks }, (_, i) => <span key={`b${i}`} />)}
-    {days.map((d) => <span key={d.n} className={`${d.kind} ${d.today ? 'today' : ''}`}>{d.n}</span>)}</div>
+export const MonthGrid = ({ blanks, days, choose }: { blanks: number; days: { n: number; kind: string; today: boolean; count?: number; on?: boolean }[]; choose?: (n: number) => void }) => (
+  <div className={`month ${choose ? 'press' : ''}`} aria-hidden={!choose}>{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <small key={i}>{d}</small>)}{Array.from({ length: blanks }, (_, i) => <span key={`b${i}`} />)}
+    {days.map((d) => (choose ? <button key={d.n} type="button" className={`${d.kind} ${d.today ? 'today' : ''}`} aria-pressed={!!d.on} aria-label={`${d.n}, ${d.count ? `${d.count} on` : 'nothing on'}`} onClick={() => choose(d.n)}>{d.n}{!!d.count && <i>{'•'.repeat(Math.min(3, d.count))}</i>}</button>
+      : <span key={d.n} className={`${d.kind} ${d.today ? 'today' : ''}`}>{d.n}</span>))}</div>
+);
+/** A chart of who answers to whom. A card folds away the people under it. */
+export const Tree = ({ children }: Kids) => <ul className="tree">{children}</ul>;
+export const Branch = ({ card, under, wide, children }: { card: ReactNode; under: number; wide?: boolean; children?: ReactNode }) => (
+  <li><div className="twig">{card}</div>{!!under && <details open><summary>{under === 1 ? '1 person' : `${under} people`} under them</summary><ul className={wide ? 'fan' : ''}>{children}</ul></details>}</li>
 );
 
 /** datetime-local works in the browser's own time zone; the backend stores UTC. */

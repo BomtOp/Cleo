@@ -81,7 +81,8 @@ def gather(db, user: User, a: datetime, b: datetime, *, mine: bool = False, club
             continue
         room = db.get(Resource, c.resource_id).name if c.resource_id else c.place
         own = c.created_by == user.id or (roles.get(c.event_id) in MANAGE if c.event_id else user.campus_role == "admin")
-        out.append(item(c.kind, c.id, c.title, c.starts_at, c.ends_at, detail=", ".join(x for x in (room, teams.get(c.team_id, "")) if x), link=f"/events/{c.event_id}/calendar" if c.event_id else "", event=events.get(c.event_id), club=clubs.get(c.club_id, ""), own=own))
+        out.append(item(c.kind, c.id, c.title, c.starts_at, c.ends_at, detail=", ".join(x for x in (room, teams.get(c.team_id, "")) if x), link=f"/events/{c.event_id}/calendar" if c.event_id else "", event=events.get(c.event_id), club=clubs.get(c.club_id, ""), own=own)
+                   | {"entry": {"id": c.id, "place": c.place, "resource_id": c.resource_id, "club_id": c.club_id, "event_id": c.event_id, "team_id": c.team_id}})
     # Deadlines are a moment, shown as the half hour before it.
     point = lambda kind, row, title, at, link, e: out.append(item(kind, row.id, title, at - timedelta(minutes=30), at, detail=e.name if e else "", link=link, event=e))
     if not team_id:
