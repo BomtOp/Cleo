@@ -142,6 +142,8 @@ export async function download(kind: string, id: number) {
   const { path } = await api.post<{ path: string }>(`/files/${kind}/${id}`);
   openOut(`${site()}/api${path}`);
 }
+/** There's no sound player in the app, so a radio clip opens in the phone's browser. */
+export const playClip = (_event: number, clip: number) => download('radio', clip);
 export const openOut = (url: string) => { Linking.openURL(url).catch(() => toast("Can't open that here")); };
 export const useSheet = () => Platform.OS !== 'web';
 /** Hand a picture to the phone's share sheet, which is the only way into an Instagram story. */

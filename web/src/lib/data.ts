@@ -98,6 +98,13 @@ export function useBuzz(): { on: boolean; ask: () => void } | null {
 }
 
 export const clipUrl = (key: string) => `/api/clips/${key}`;
+/** Play a radio clip. Finishes when the sound does. */
+export const playClip = (event: number, clip: number) => new Promise<void>((done, fail) => {
+  const sound = new Audio(`/api/events/${event}/radio/audio/${clip}`);
+  sound.onended = () => done();
+  sound.onerror = fail;
+  sound.play().catch(fail);
+});
 
 /** Save a file from Cleo: a letter, a report, a bill. The backend gives a link that lasts ten minutes. */
 export async function download(kind: string, id: number) {
