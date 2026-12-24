@@ -1,7 +1,8 @@
 'use client';
 import { date, plural } from '@cleo/shared';
 import { useState } from 'react';
-import { atLeast, ClubScreen } from '../parts/club-screen';
+import { atLeast } from '../parts/club-role';
+import { Screen } from '@/components/screen';
 import { Acts, Field, Form, Group, Marked, Meter, More, NameLink, None, Panel, Row, Rows, Sk, Small, Stack, Submit, Time, Why } from '@/components/ui';
 import { useApi, useClub } from '@/lib/data';
 import { useId } from '@/lib/route';
@@ -22,7 +23,7 @@ export default function Memory() {
   const no = (n?.answers.declined ?? 0) + (n?.answers.expired ?? 0);
   const most = Math.max(1, ...(n?.hours.map((h) => h.hours) ?? []));
   return (
-    <ClubScreen club={club.data} title="What the club remembers" needs={[club, books]}>
+    <Screen club={club.data} title="What the club remembers" needs={[club, books]}>
       <Stack><Search id={id} />
         <Panel title="Plans that worked">{books.data?.length ? <Rows>{books.data.map((b) => <Row key={b.id} title={b.title} detail={`${plural(b.tasks.length, 'job')}. ${b.lessons}`}><More label="Read it">
           {!!b.problems.length && <Why items={b.problems.map((p) => ['time', p])} />}<Rows>{b.tasks.map((t) => <Row key={t.key} title={t.title} detail={`${t.team ? `${t.team}, ` : ''}${plural(t.people, 'person', 'people')}`} end={<Time>{t.length} min</Time>} />)}</Rows></More></Row>)}</Rows> : <None>Nothing kept yet. When an event wraps up, open its Notes and choose “Keep for next year”.</None>}</Panel></Stack>
@@ -31,7 +32,7 @@ export default function Memory() {
         {n && <><Panel title="Events so far">{n.events.length ? <Rows>{n.events.map((e) => <Row key={e.id} title={<NameLink href={`/events/${e.id}/notes`}>{e.name}</NameLink>} detail={`${date(e.starts_at)}. ${e.done} of ${e.tasks} jobs done, ${e.on_time} on time, ${plural(e.problems, 'problem')}`} />)}</Rows> : <None>No events yet.</None>}{yes + no > 0 && <Small>People said yes to {yes} of {yes + no} shifts.</Small>}</Panel>
           <Panel title="Who carries the load">{n.hours.length ? <Rows>{n.hours.map((h) => <Row key={h.name} title={h.name} detail={<Meter part={h.hours} of={most} label={`${h.hours} hours`} />} end={<Time>{h.hours} h</Time>} />)}</Rows> : <None>No shifts yet.</None>}</Panel></>}
       </Stack>}
-    </ClubScreen>
+    </Screen>
   );
 }
 

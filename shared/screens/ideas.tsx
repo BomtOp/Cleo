@@ -1,5 +1,5 @@
 'use client';
-import { guestTabs, type Idea, type Ideas, plural, status } from '@cleo/shared';
+import { type Idea, type Ideas, plural, status } from '@cleo/shared';
 import { useState } from 'react';
 import { IdeaCard, Pile, Votes } from '@/components/fun';
 import { Screen } from '@/components/screen';
@@ -14,10 +14,9 @@ export default function IdeasPage() {
   const event = useEvent(id);
   const read = useApi<Ideas>(`/events/${id}/ideas`, 20000);
   const d = read.data;
-  const guest = event.data?.my_role === 'guest';
   const top = d?.ranked.filter((i) => !i.hidden) ?? [];
   return (
-    <Screen title={d?.prompt || 'What do you want?'} event={event.data} needs={[event, read]} height={0} tabs={guest ? guestTabs(id) : undefined}
+    <Screen title={d?.prompt || 'What do you want?'} event={event.data} needs={[event, read]} height={0}
       empty={d && !d.open && !d.can_manage && !d.ranked.length && { title: 'The box is closed', say: 'The organisers can open a suggestion box before the event. Look again later.' }}>
       {d && <>
         <Stack>

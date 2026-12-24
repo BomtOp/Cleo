@@ -1,22 +1,84 @@
-/** Where an event's menu goes, in one place for both apps. */
-type Ev = { id: number; my_role?: string };
-type Links = [string, string][];
-const runs = (role = '') => ['lead', 'organiser'].includes(role);
+/**
+ * Where everything lives, in one place for both apps.
+ * The five places in TABS never change. Inside an event, a club or your own things, the sections sit at the top of
+ * every page, in the order the work happens, and a section with several pages lists them underneath.
+ */
+export type Links = [string, string][];
+export type Section = { name: string; pages: Links };
+export type Spot = { id: number; name: string; my_role?: string | null };
 
-/** Grouped by when you'd want them. Things a person can't open are left out. */
-export function eventMenu({ id, my_role }: Ev): [string, Links][] {
-  const to = (name: string, page: string): [string, string] => [name, `/events/${id}${page && `/${page}`}`];
-  const manage = runs(my_role);
-  const office = manage || my_role === 'faculty';
+export const TABS = [['Home', 'home', '/campus'], ['Events', 'events', '/events'], ['Clubs', 'clubs', '/clubs'], ['Inbox', 'inbox', '/inbox'], ['Me', 'me', '/me']] as const;
+
+/** Things a person can't open are left out. */
+export function eventSections({ id, my_role }: Spot): Section[] {
+  const to = (name: string, page = ''): [string, string] => [name, `/events/${id}${page && `/${page}`}`];
+  const lead = ['lead', 'organiser'].includes(my_role ?? '');
+  const faculty = my_role === 'faculty';
+  if (!my_role || my_role === 'guest') return [
+    { name: 'Event', pages: [to('Event')] },
+    { name: 'Questions', pages: [to('Ask Cleo', 'ask'), to('Live Q&A', 'qa')] },
+    { name: 'Join in', pages: [to('Ideas', 'ideas'), to('Squads', 'squads'), to('Photos', 'album'), to('Reviews', 'reviews')] },
+    { name: 'Help', pages: [to('Help', 'help')] },
+  ];
+  const office = lead || faculty;
   return [
-    ['On the day', [to('The quad', ''), to('Crew chat', 'chat'), ...(manage ? [to('Tell everyone', 'alerts')] : []), to('Live Q&A and polls', 'qa'), to('Problems', 'incidents'), ...(my_role !== 'faculty' ? [to('Door check-in', 'door')] : []), to('Map and crowds', 'map')]],
-    ['Your guests', [to('What guests see', 'page'), to('Suggestion box', 'ideas'), to('Their questions', manage ? 'questions' : 'ask'), to('Guests and speakers', 'speakers'), to('Reviews', 'reviews'), to('Photo album', 'album'), to('Help and complaints', 'help')]],
-    ['Getting ready', [to('Plan', 'plan'), to('Programme', 'schedule'), to('Permissions', 'permissions'), ...(office ? [to('Team and approval', 'team'), to('Risks', 'risks'), to('Tickets and payments', 'payments'), to('Money', 'money')] : [])]],
+    { name: 'Overview', pages: [to('Overview')] },
+    { name: 'Plan', pages: [to('Tasks', 'plan'), to('Programme', 'schedule'), to('Rooms and kit', 'resources'), to('Permissions', 'permissions'), ...(office ? [to('Budget', 'money'), to('Risks', 'risks')] : [])] },
+    { name: 'Crew', pages: [to('Shifts', 'crew'), to('Chat', 'chat'), ...(office ? [to('Team and approval', 'team')] : [])] },
+    { name: 'Live', pages: [to('Problems', 'incidents'), to('Report a problem', 'report'), ...(lead ? [to('Announce', 'alerts')] : []), ...(faculty ? [] : [to('Check-in', 'door')]), to('Live Q&A', 'qa'), to('Map', 'map')] },
+    { name: 'Guests', pages: [to('Event page', 'page'), to('Speakers', 'speakers'), lead ? to('Questions', 'questions') : to('Ask Cleo', 'ask'), to('Ideas', 'ideas'), ...(office ? [to('Sales', 'payments')] : []), to('Help desk', 'help')] },
+    { name: 'After', pages: [to('History', 'notes'), to('Photos', 'album'), to('Reviews', 'reviews')] },
   ];
 }
-/** What's yours, whatever you do here. */
-export const myLinks = (student: boolean): Links => [
-  ['My shifts and profile', '/me'], ['My avatar', '/me/avatar'], ['My tickets', '/me/tickets'], ['My payments', '/me/payments'], ['All events', '/events'], ['All clubs', '/clubs'], [student ? 'Asked of me' : 'Approvals', '/approvals'],
-];
-/** The sections a guest moves between. */
-export const guestTabs = (id: number): Links => [['The event', `/events/${id}`], ['Ask Cleo', `/events/${id}/ask`], ['Live Q&A', `/events/${id}/qa`], ['Ideas', `/events/${id}/ideas`], ['Album', `/events/${id}/album`], ['Squads', `/events/${id}/squads`], ['Help', `/events/${id}/help`]];
+export function clubSections({ id, my_role }: Spot): Section[] {
+  if (!my_role) return [];
+  const to = (name: string, page = ''): [string, string] => [name, `/clubs/${id}${page && `/${page}`}`];
+  const lead = my_role !== 'member';
+  return [
+    { name: 'About', pages: [to('About')] },
+    { name: 'Tasks', pages: [to('Tasks', 'board')] },
+    { name: 'Kit', pages: [to('Kit', 'assets')] },
+    ...(lead ? [{ name: 'People', pages: [to('Recruitment', 'recruitment'), to('Other clubs', 'network')] }] : []),
+    { name: 'Records', pages: [to('Past events', 'memory'), to('Handover', 'handover')] },
+  ];
+}
+export function mySections(student = true): Section[] {
+  const asked: Section = { name: student ? 'Requests' : 'Approvals', pages: [[student ? 'Requests' : 'Approvals', '/approvals']] };
+  const shifts: Section = { name: 'Shifts', pages: [['Shifts', '/me']] };
+  return [
+    ...(student ? [shifts] : [asked, shifts]),
+    { name: 'Tickets', pages: [['Tickets', '/me/tickets']] }, { name: 'Payments', pages: [['Payments', '/me/payments']] },
+    ...(student ? [asked] : []),
+    { name: 'Profile', pages: [['Profile', '/me/profile'], ['Avatar', '/me/avatar'], ['My record', '/me/passport']] },
+  ];
+}
+
+export type Way = {
+  /** Which of the five is lit. */
+  tab: string;
+  /** The way back up, nearest last. */
+  crumbs: Links;
+  sections: Section[]; section?: Section;
+  /** The page they're on, if it's in a section. */
+  page?: string;
+  /** The first page of an event or club, whose headline is its own. */
+  front: boolean;
+};
+const under = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
+
+/** Where this page is, and how to get out of it. */
+export function wayfind(path: string, { event, club, student }: { event?: Spot; club?: Spot; student?: boolean } = {}): Way {
+  const tab = under(path, '/events') ? '/events' : under(path, '/clubs') ? '/clubs' : path === '/inbox' ? '/inbox' : under(path, '/me') || path === '/approvals' ? '/me' : '/campus';
+  const mine = tab === '/me';
+  const sections = event ? eventSections(event) : club ? clubSections(club) : mine ? mySections(student) : [];
+  // The longest address that this page is under wins, so a single problem belongs to Problems.
+  let best: { section: Section; name: string; href: string } | undefined;
+  for (const section of sections) for (const [name, href] of section.pages) if (under(path, href) && href.length > (best?.href.length ?? 0)) best = { section, name, href };
+  const root = event ? `/events/${event.id}` : club ? `/clubs/${club.id}` : '';
+  const front = !!root && path === root;
+  const exact = best && (best.href === path || mine) && !front;
+  if (best && root && best.href === root && !front) best = undefined; // a page that isn't in any section
+  const crumbs: Links = event ? [['Events', '/events'], [event.name, root]] : club ? [['Clubs', '/clubs'], [club.name, root]]
+    : TABS.some(([, , h]) => h === path) || mine ? [] : [[TABS.find(([, , h]) => h === tab)![0], tab]];
+  return { tab, crumbs, sections, section: best?.section, page: exact ? best?.name : TABS.find(([, , h]) => h === path && h !== '/campus')?.[0], front };
+}

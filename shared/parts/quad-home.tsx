@@ -63,7 +63,7 @@ export function QuadHome({ id }: { id: number }) {
                 {best && q!.incidentId && <TextLink href={`/events/${id}/incidents/${q!.incidentId}`}>Compare every option</TextLink>}</>}
               {q!.mode === 'waiting' && o.data!.chaos && askedShift && <P><TextLink href={askedShift.share_path!}>Practice event: answer as {first(q!.asked!.name)}</TextLink></P>}
               {q!.mode === 'set' && ['draft', 'proposed'].includes(e!.status) && <Acts><Btn go href={`/events/${id}/${e!.status === 'draft' ? 'plan' : 'team'}`}>{e!.status === 'draft' ? 'Open the plan' : 'See who decides'}</Btn></Acts>}
-              {q!.mode === 'set' && ['wrap_up', 'closed'].includes(e!.status) && <Acts><Btn go href={`/events/${id}/notes`}>Open notes</Btn></Acts>}
+              {q!.mode === 'set' && ['wrap_up', 'closed'].includes(e!.status) && <Acts><Btn go href={`/events/${id}/notes`}>Open the history</Btn></Acts>}
             </>}>
       {q && !none && <Stack>
           <Alarms list={alerts.data} />

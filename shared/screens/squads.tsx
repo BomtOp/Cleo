@@ -1,5 +1,5 @@
 'use client';
-import { type Album, guestTabs, plural, type Squad } from '@cleo/shared';
+import { type Album, plural, type Squad } from '@cleo/shared';
 import { useState } from 'react';
 import { Elsewhere } from '../parts/share';
 import { Crowd, Screen } from '@/components/screen';
@@ -23,7 +23,7 @@ export default function Squads() {
   const join = album.data?.can_add && !mine;
   const on = ['approved', 'live'].includes(event.data?.status ?? '');
   return (
-    <Screen title={mine ? mine.name : 'Find your squad'} event={event.data} needs={[event, read, album]} tabs={event.data?.my_role === 'guest' ? guestTabs(id) : undefined}
+    <Screen title={mine ? mine.name : 'Find your squad'} event={event.data} needs={[event, read, album]}
       scene={mine && <Crowd people={mine.people.map((p) => ({ id: p.id, name: p.name }))} />}>
       <Stack>
         {mine ? <Panel title="Your squad"><Big>{`Meet here: ${mine.meet}`}</Big><Rows>{mine.people.map((p) => <Row key={p.id} lead={<Face id={p.id} />} title={p.name}><Elsewhere handles={p.handles} /></Row>)}</Rows><Small>{mine.count < mine.size ? `${plural(mine.size - mine.count, 'place')} left.` : "You're full."}</Small><Oops>{error}</Oops>

@@ -1,8 +1,9 @@
 'use client';
 import { cap, status, time, timeFull, when } from '@cleo/shared';
 import { useState } from 'react';
-import { atLeast, ClubScreen } from '../parts/club-screen';
+import { atLeast } from '../parts/club-role';
 import { PeopleSearch } from '../parts/people-search';
+import { Screen } from '@/components/screen';
 import { Acts, Big, Btn, Field, Form, fromLocal, H2, More, None, Oops, Panel, Row, Rows, Stack, Submit, Switch, Tag, TextBtn, toLocal } from '@/components/ui';
 import { api, useAct, useApi, useClub } from '@/lib/data';
 import { useId } from '@/lib/route';
@@ -19,7 +20,7 @@ export default function ClubKit() {
   const list = read.data?.assets ?? [];
   const late = list.filter((a) => a.custody?.overdue).length;
   return (
-    <ClubScreen club={club.data} title={late ? `${late} should be back by now` : 'What the club owns'} needs={[club, read]}>
+    <Screen club={club.data} title={late ? `${late} should be back by now` : 'What the club owns'} needs={[club, read]}>
       <Panel title="On the shelf">
         {list.length ? <Rows>{list.map((a) => { const [s, w] = status('other', a.status); return <Row key={a.id} title={a.name} detail={a.custody ? `With ${a.custody.holder}, due ${when(a.custody.due_at)}` : `${cap(a.category.replace(/_/g, ' '))}${a.location ? `, kept at ${a.location}` : ''}`}
           end={a.custody ? <Tag is={a.custody.overdue ? 'bad' : 'time'}>{a.custody.overdue ? 'Late' : 'Out'}</Tag> : <Tag is={s}>{w}</Tag>}>{lead && <Hand club={id} a={a} />}</Row>; })}</Rows> : <None>Nothing listed yet.</None>}
@@ -28,7 +29,7 @@ export default function ClubKit() {
         {!!read.data?.requests.length && <Panel title="Other clubs are asking"><Rows>{read.data.requests.map((r) => <Row key={r.id} title={r.resource} detail={`${r.event}, ${time(r.starts_at)} to ${timeFull(r.ends_at)}`}>{lead && <Acts><Btn small busy={busy} onClick={() => act(() => api.post(`/bookings/${r.id}/decide`, { approve: false }), 'Turned down')}>No</Btn><Btn go busy={busy} onClick={() => act(() => api.post(`/bookings/${r.id}/decide`, { approve: true }), 'Lent. They have been told')}>Lend it</Btn></Acts>}</Row>)}</Rows><Oops>{error}</Oops></Panel>}
         {lead ? <Add id={id} first={!list.length} /> : <Panel><Big>A lead can add kit and hand it out.</Big></Panel>}
       </Stack>
-    </ClubScreen>
+    </Screen>
   );
 }
 

@@ -1,5 +1,5 @@
 'use client';
-import { type Fun, guestTabs, type Review, type Reviews } from '@cleo/shared';
+import { type Fun, type Review, type Reviews } from '@cleo/shared';
 import { useState } from 'react';
 import { howMany, ReviewList } from '../parts/review-list';
 import { Stars } from '@/components/fun';
@@ -16,9 +16,8 @@ export default function ReviewsPage() {
   const event = useEvent(id);
   const read = useApi<Reviews>(`/events/${id}/reviews`);
   const d = read.data;
-  const guest = event.data?.my_role === 'guest';
   return (
-    <Screen title={d?.count ? `${d.average} out of 5` : 'Reviews'} event={event.data} needs={[event, read]} height={0} tabs={guest ? guestTabs(id) : undefined}>
+    <Screen title={d?.count ? `${d.average} out of 5` : 'Reviews'} event={event.data} needs={[event, read]} height={0}>
       {d && <>
         <Stack>
           {!d.why_not ? <Write key={d.mine?.id ?? 0} id={id} mine={d.mine} /> : <Panel title="Your stars"><Big>{d.why_not}</Big></Panel>}

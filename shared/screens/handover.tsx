@@ -1,8 +1,8 @@
 'use client';
 import { cap, date, plural } from '@cleo/shared';
 import { useState } from 'react';
-import { atLeast, ClubScreen } from '../parts/club-screen';
-import { Crowd } from '@/components/screen';
+import { atLeast } from '../parts/club-role';
+import { Crowd, Screen } from '@/components/screen';
 import { Acts, Big, Btn, Field, Form, Group, H2, Mark, Meter, More, Oops, P, Panel, Row, Rows, Stack, Submit, Tag, TextBtn } from '@/components/ui';
 import { api, useAct, useApi, useClub, useMe } from '@/lib/data';
 import { useId } from '@/lib/route';
@@ -24,7 +24,7 @@ export default function HandoverPage() {
   const done = h?.items.filter((i) => i.acknowledged_at).length ?? 0;
   const left = h ? h.items.length - done : 0;
   return (
-    <ClubScreen club={club.data} title={!h ? 'Hand over the club' : left ? `${left} left to pass on` : 'Ready to hand over'} needs={[club, me, read]}
+    <Screen club={club.data} title={!h ? 'Hand over the club' : left ? `${left} left to pass on` : 'Ready to hand over'} needs={[club, me, read]}
       scene={h && me.data ? <Crowd people={[{ id: club.data?.members?.find((m) => m.role === 'president')?.user_id ?? 0, name: club.data?.members?.find((m) => m.role === 'president')?.name ?? 'Now', note: 'Now' }, { id: h.incoming.id, name: h.incoming.name, note: 'Next' }]} /> : undefined}>
       {h ? <>
         <Panel title={`For ${h.label}`}>
@@ -39,7 +39,7 @@ export default function HandoverPage() {
         </Stack>
       </> : president ? <Start id={id} members={club.data?.members?.filter((m) => m.user_id !== me.data?.id) ?? []} /> : <Panel><Big>No handover right now. The president starts one when it's time.</Big></Panel>}
       {!!old.length && <Panel title="Before"><Rows>{old.map((o) => <Row key={o.id} title={`${o.label}, to ${o.incoming.name}`} detail={date(o.created_at)} end={<Mark is="ok" />}><More label={plural(o.items.length, 'item')}><Rows>{o.items.map((i) => <Row key={i.id} title={i.title} detail={i.detail || cap(i.kind)} />)}</Rows></More></Row>)}</Rows></Panel>}
-    </ClubScreen>
+    </Screen>
   );
 }
 function Note({ club, h }: { club: number; h: number }) {

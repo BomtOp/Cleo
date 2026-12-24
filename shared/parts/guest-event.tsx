@@ -1,5 +1,5 @@
 'use client';
-import { type Alert, away, date, type Fun, guestTabs, plural, type PublicEvent, rupees, type TaskOpen, type Ticket, time, timeFull } from '@cleo/shared';
+import { type Alert, away, date, type Fun, plural, type PublicEvent, rupees, type TaskOpen, type Ticket, time, timeFull } from '@cleo/shared';
 import { Alarms, CheerBtn, Poster, Stamps, Stars } from '@/components/fun';
 import { Screen } from '@/components/screen';
 import { Acts, B, Big, Br, Btn, Good, None, Oops, P, Panel, Row, Rows, Small, Stack, TextBtn, TextLink, Time } from '@/components/ui';
@@ -35,7 +35,7 @@ export function GuestEvent({ slug, id, mine }: { slug: string; id?: number; mine
   const now = p?.schedule.find((s) => s.status === 'live');
   const over = p && ['wrap_up', 'closed'].includes(p.status);
   return (
-    <Screen title={p?.name ?? ''} needs={[e]} height={0} bare={!id} event={id && p ? { id, name: p.name, my_role: 'guest' } : undefined} tabs={id ? guestTabs(id) : undefined}>
+    <Screen title={p?.name ?? ''} needs={[e]} height={0} bare={!id} event={id && p ? { id, name: p.name, my_role: 'guest' } : undefined}>
       {p && <>
         <Alarms list={alerts.data ?? p.alerts} />
         <Poster e={p} big />

@@ -1,5 +1,5 @@
 'use client';
-import { type Album, away, guestTabs, plural } from '@cleo/shared';
+import { type Album, away, plural } from '@cleo/shared';
 import { useState } from 'react';
 import { BigSnap, PickPhoto, Preview, Snaps, Wide } from '@/components/fun';
 import { Screen } from '@/components/screen';
@@ -19,11 +19,10 @@ export default function AlbumPage() {
   const a = read.data;
   const at = a?.photos.findIndex((p) => p.id === chosen) ?? -1;
   const p = a?.photos[at];
-  const guest = event.data?.my_role === 'guest';
   const mark = (kind: 'love' | 'report', on: boolean, said?: string) => act(() => api.post(`/photos/${p!.id}/mark`, { kind, on }), said);
   const drop = () => { setData(''); setCaption(''); clear(); };
   return (
-    <Screen wide title={a?.photos.length ? plural(a.photos.length, 'photo') : 'The album'} event={event.data} needs={[event, read]} tabs={guest ? guestTabs(id) : undefined}>
+    <Screen wide title={a?.photos.length ? plural(a.photos.length, 'photo') : 'The album'} event={event.data} needs={[event, read]}>
       {a && <>
         <Wide>
           {p && <Panel title={p.caption || `By ${p.by}`}>

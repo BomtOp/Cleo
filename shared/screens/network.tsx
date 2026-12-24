@@ -1,7 +1,7 @@
 'use client';
 import { type ClubRow, status } from '@cleo/shared';
 import { useState } from 'react';
-import { ClubScreen } from '../parts/club-screen';
+import { Screen } from '@/components/screen';
 import { Acts, Big, Btn, Field, Form, H2, None, Oops, P, Pair, Panel, Pick, Picks, Row, Rows, Stack, Submit, Switch, Tag, TextBtn, Why } from '@/components/ui';
 import { api, useAct, useApi, useClub } from '@/lib/data';
 import { useId } from '@/lib/route';
@@ -20,7 +20,7 @@ export default function Network() {
   const asks = read.data?.requests.filter((r) => r.incoming && r.status === 'open') ?? [];
   const rest = read.data?.requests.filter((r) => !asks.includes(r)) ?? [];
   return (
-    <ClubScreen club={club.data} title={asks.length ? `${asks[0].from} is asking` : 'Work with others'} needs={[club, read, contacts]}>
+    <Screen club={club.data} title={asks.length ? `${asks[0].from} is asking` : 'Work with others'} needs={[club, read, contacts]}>
       <Stack>
         {asks.map((r, i) => <Panel key={r.id} title={`${r.from}: ${KIND[r.kind].toLowerCase()}`}><Big>{r.message}</Big>{r.event && <P>For {r.event}. {r.kind === 'cohost' ? 'Saying yes lets your leads edit its plan.' : r.kind === 'volunteers' ? 'Saying yes means their organisers can ask your members for shifts.' : ''}</P>}<Oops>{error}</Oops>
           <Acts><Btn small busy={busy} onClick={() => act(() => api.post(`/clubs/${id}/collabs/${r.id}/answer?accept=false`), 'They have been told')}>No</Btn><Btn go={!i} busy={busy} onClick={() => act(() => api.post(`/clubs/${id}/collabs/${r.id}/answer?accept=true`), "You're working together")}>Yes</Btn></Acts></Panel>)}
@@ -32,7 +32,7 @@ export default function Network() {
         <Panel title="Vendors and sponsors">{contacts.data?.length ? <Rows>{contacts.data.map((c) => <Row key={c.id} title={c.name} detail={`${c.kind === 'vendor' ? 'Vendor' : 'Sponsor'}. ${c.reach}${c.mine ? (c.notes ? `. ${c.notes}` : '') : `. Shared by ${c.club}`}`}>{c.mine && <Switch on={c.shared} set={(v) => act(() => api.post(`/clubs/${id}/contacts/${c.id}/share?shared=${v}`), v ? 'Other clubs can see them now' : 'Only your club can see them')} note="Your private notes are never shared">Share with other clubs</Switch>}</Row>)}</Rows> : <None>Nobody listed yet.</None>}</Panel>
         <AddContact id={id} />
       </Stack>
-    </ClubScreen>
+    </Screen>
   );
 }
 

@@ -77,7 +77,7 @@ export const api: Api = {
     }
   },
 };
-export const { useApi, useMe, useEvent, useClub, useLiveEvent, useEventHere, useAct, useNews, useLooks } = makeHooks(api, keep);
+export const { useApi, useMe, useEvent, useClub, useLiveEvent, useAct, useNews, useLooks } = makeHooks(api, keep);
 export const useKept = makeKept(store);
 export const photoUrl = (key: string, small = false) => `${site()}/api/photos/${key}.jpg${small ? '?small=true' : ''}`;
 

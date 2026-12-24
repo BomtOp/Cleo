@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 export { refresh, toast, useLook, useToast } from '@cleo/shared';
 export const api = makeApi({ base: '/api' });
-export const { useApi, useMe, useEvent, useClub, useLiveEvent, useEventHere, useAct, useNews, useLooks } = makeHooks(api);
+export const { useApi, useMe, useEvent, useClub, useLiveEvent, useAct, useNews, useLooks } = makeHooks(api);
 /** Private browsing can refuse storage, and nothing kept here matters enough to fail over. */
 export const useKept = makeKept({
   get: (k) => localStorage.getItem(k),

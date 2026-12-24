@@ -1,75 +1,55 @@
 'use client';
-import { type ApiError, CLEO, eventMenu, type Look, type Mood, myLinks, useLook } from '@cleo/shared';
+import { type ApiError, CLEO, type Look, type Mood, type Spot, TABS, useLook, type Way, wayfind } from '@cleo/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, type ReactNode, useEffect, useState } from 'react';
-import { api, ring, signOut, useEventHere, useLooks, useMe, useNews, useToast } from '@/lib/data';
+import { ring, signOut, useLooks, useMe, useNews, useToast } from '@/lib/data';
 import { isCalm, setCalm } from '@/lib/spring';
-import { Btn, Face, Figure, Mark, Panel, Switch, Walker } from './ui';
+import { Btn, Figure, Mark, Panel, Switch, Walker } from './ui';
 
 const ICONS = {
-  quad: <><path d="M3 12L14 4l11 8M6 11v13h16V11" /><path d="M11 24v-7h6v7" /></>,
-  crew: <><circle cx="10" cy="9" r="5" /><path d="M2 24c0-6 3-9 8-9s8 3 8 9M19 5a5 5 0 010 9M22 16c3 1 4 4 4 8" /></>,
-  report: <path d="M5 11v7h4l10 5V6L9 11zM23 11v7" />,
-  kit: <path d="M3 10h22v14H3zM10 10V5h8v5M3 16h22" />,
-  notes: <path d="M6 3h16v22H6zM11 9h6M11 14h6" />,
-  ticket: <path d="M3 8h22v4a3 3 0 000 5v4H3v-4a3 3 0 000-5zM17 8v13" />,
+  home: <><path d="M3 12L14 4l11 8M6 11v13h16V11" /><path d="M11 24v-7h6v7" /></>,
+  events: <path d="M4 7h20v17H4zM4 12h20M9 3v6M19 3v6" />,
+  clubs: <><circle cx="10" cy="9" r="5" /><path d="M2 24c0-6 3-9 8-9s8 3 8 9M19 5a5 5 0 010 9M22 16c3 1 4 4 4 8" /></>,
+  inbox: <path d="M4 21h20l-3-5v-5a7 7 0 00-14 0v5zM11 25h6" />,
+  me: <><circle cx="14" cy="9" r="5.5" /><path d="M4 25c0-6 4-9 10-9s10 3 10 9" /></>,
 };
 const Icon = ({ is }: { is: keyof typeof ICONS }) => <svg viewBox="0 0 28 28" aria-hidden>{ICONS[is]}</svg>;
 
+/** The same five places on every page. */
 export function Dock() {
-  const path = usePathname();
-  const e = useEventHere(path);
-  const base = `/events/${e}`;
-  const items: [string, keyof typeof ICONS, string][] = e
-    ? [['Quad', 'quad', base], ['Crew', 'crew', `${base}/crew`], ['Report', 'report', `${base}/report`], ['Kit', 'kit', `${base}/resources`], ['Notes', 'notes', `${base}/notes`]]
-    : [['Home', 'quad', '/campus'], ["What's on", 'notes', '/events'], ['Clubs', 'crew', '/clubs'], ['Shifts', 'kit', '/me'], ['Tickets', 'ticket', '/me/tickets']];
+  const way = wayfind(usePathname());
+  const { data: me } = useMe();
+  useLooks(!!me);
+  const unread = useNews(!!me, ring)?.unread ?? 0;
   return (
     <nav className="dock" aria-label="Main">
-      {items.map(([name, icon, href], i) => {
-        const on = path === href || (!e && ['/events', '/clubs'].includes(href) && path.startsWith(`${href}/`));
-        return <Link key={name} href={href} className={`${i === 2 ? 'mid' : ''} ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined}><Icon is={icon} />{name}</Link>;
-      })}
+      {TABS.map(([name, icon, href], i) => (
+        <Link key={name} href={href} className={`${i === 2 ? 'mid' : ''} ${way.tab === href ? 'on' : ''}`} aria-current={way.tab === href ? 'page' : undefined} aria-label={name === 'Inbox' && unread ? `Inbox, ${unread} new` : undefined}>
+          <Icon is={icon} />{name}{name === 'Inbox' && !!unread && <b>{unread > 9 ? '9+' : unread}</b>}
+        </Link>
+      ))}
     </nav>
   );
 }
 
-function Bar({ event, club }: { event?: { id: number; name: string; my_role?: string }; club?: { id: number; name: string } }) {
-  const [open, setOpen] = useState<'' | 'event' | 'me'>('');
-  const { data: me } = useMe();
-  useLooks(!!me);
-  const news = useNews(!!me, ring);
+/** The way back, then the sections of the event, the club or your own things. */
+export function Bar({ way }: { way: Way }) {
   const path = usePathname();
-  useEffect(() => setOpen(''), [path]);
-  return (
-    <div className="bar">
-      {event && <Link className="icon home-link" href="/campus" aria-label="Campus home"><Icon is="quad" /></Link>}
-      {event && event.my_role !== 'guest' ? <button onClick={() => setOpen(open === 'event' ? '' : 'event')} aria-expanded={open === 'event'}><span className="name">{event.name}</span>&nbsp;▾</button>
-        : club ? <Link href={`/clubs/${club.id}`}><span className="name">{club.name}</span></Link> : <Link href="/campus">Cleo</Link>}
-      <span className="right">
-        {me && <>
-          <Link className="icon" href="/inbox" aria-label={`Messages, ${news?.unread ?? 0} new`}>
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#1B1830" strokeWidth="3" strokeLinejoin="round"><path d="M4 21h20l-3-5v-5a7 7 0 00-14 0v5zM11 25h6" /></svg>{!!news?.unread && <b>{news.unread > 9 ? '9+' : news.unread}</b>}
-          </Link>
-          <button className="icon" onClick={() => setOpen(open === 'me' ? '' : 'me')} aria-label="You and settings" aria-expanded={open === 'me'}>
-            <Face id={me.id} />
-          </button>
-        </>}
-      </span>
-      {open && <button aria-label="Close menu" onClick={() => setOpen('')} style={{ position: 'fixed', inset: 0, zIndex: 39, maxWidth: 'none' }} />}
-      {open === 'event' && <nav className="panel pop left" aria-label="This event">{eventMenu(event!).map(([title, links]) => <Fragment key={title}><h3>{title}</h3>{links.map(([t, h]) => <Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{t}</Link>)}</Fragment>)}</nav>}
-      {open === 'me' && me && <nav className="panel pop" aria-label="You">
-        {myLinks(me.campus_role === 'student').map(([t, h]) => <Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{t}</Link>)}
-        <LessMovement />
-        <Link href="/signin" onClick={async (ev) => { ev.preventDefault(); await signOut(); }}>Sign out</Link>
-      </nav>}
-    </div>
-  );
+  const last = way.crumbs.length - 1;
+  return <>
+    <nav className="bar" aria-label="Way back">
+      {way.crumbs.length ? way.crumbs.map(([name, href], i) => <Fragment key={href}>{i > 0 && <i aria-hidden>/</i>}<Link href={href} className={i && i === last ? 'name' : 'up'}>{!i && <span aria-hidden>‹ </span>}{name}</Link></Fragment>) : <Link href="/campus">Cleo</Link>}
+    </nav>
+    {way.sections.length > 1 && <nav className="sections" aria-label="Sections">{way.sections.map((x) => <Link key={x.name} href={x.pages[0][1]} aria-current={x === way.section ? 'true' : undefined}>{x.name}</Link>)}</nav>}
+    {(way.section?.pages.length ?? 0) > 1 && <nav className="tabs" aria-label={way.section!.name}>{way.section!.pages.map(([name, href]) => <Link key={href} href={href} aria-current={path === href ? 'page' : path.startsWith(`${href}/`) ? 'true' : undefined}>{name}</Link>)}</nav>}
+  </>;
 }
 
-function LessMovement() {
+/** What belongs to this browser rather than to the person. */
+export function Settings() {
   const [on, set] = useState(isCalm());
-  return <Switch on={on} set={(v) => { set(v); setCalm(v); localStorage.setItem('cleo.calm', v ? '1' : '0'); }}>Less movement</Switch>;
+  return <Panel title="This device"><Switch on={on} set={(v) => { set(v); setCalm(v); localStorage.setItem('cleo.calm', v ? '1' : '0'); }}>Less movement</Switch><div className="acts"><Btn onClick={signOut}>Sign out</Btn></div></Panel>;
 }
 
 /** Someone standing on the strip of ground. x is a percentage of its width. */
@@ -91,14 +71,15 @@ const Cleo = ({ mood = 'happy' as Mood, wave = true }) => <div className="set"><
 
 type Load = { data?: unknown; error?: ApiError; mutate: () => unknown };
 type ScreenProps = {
-  title: ReactNode; children: ReactNode; scene?: ReactNode; height?: number; needs?: Load[]; wide?: boolean; bare?: boolean; tabs?: [string, string][];
-  event?: { id: number; name: string; my_role?: string }; club?: { id: number; name: string };
+  title: ReactNode; children: ReactNode; scene?: ReactNode; height?: number; needs?: Load[]; wide?: boolean; bare?: boolean; event?: Spot; club?: Spot;
   /** Shown instead of the content when there's nothing yet: a sentence and one button. */
   empty?: { title: string; say: string; action?: ReactNode } | false | null;
 };
-/** Every screen but home: the bar, a headline, the strip of quad, then cards. Also draws the waiting, offline and empty states. */
-export function Screen({ title, children, scene, height = 190, needs = [], wide, bare, tabs, event, club, empty }: ScreenProps) {
+/** Every screen but an event's overview: where you are, the page's name, how things stand, then cards. Also draws the waiting, offline and empty states. */
+export function Screen({ title, children, scene, height = 190, needs = [], wide, bare, event, club, empty }: ScreenProps) {
   const path = usePathname();
+  const { data: me } = useMe();
+  const way = wayfind(path, { event, club, student: !me || me.campus_role === 'student' });
   const router = useRouter();
   const failed = needs.find((n) => n.error && n.data === undefined)?.error;
   const loading = !failed && needs.some((n) => n.data === undefined);
@@ -107,10 +88,11 @@ export function Screen({ title, children, scene, height = 190, needs = [], wide,
     if (failed?.status === 401) router.replace(`/signin?next=${encodeURIComponent(path)}`);
   }, [failed, router, path]);
   const head = failed ? (failed.offline ? "You're offline" : failed.status === 404 ? "Can't find that" : failed.status === 403 ? 'Not yours to open' : 'That went wrong') : loading ? 'One moment' : empty ? empty.title : title;
-  const h = failed || loading || empty ? 190 : height; // 0 leaves the strip out
+  // Inside a section the page's own name stays put and the news goes under it.
+  const h = way.section && !way.front && (!scene || failed || loading || empty) ? 0 : failed || loading || empty ? 190 : height; // 0 leaves the strip out
   return (
     <div className="in">
-      <div className="wrap head"><Bar event={event} club={club} /><h1 aria-live="polite">{head}</h1></div>
+      <div className="wrap head">{bare ? <div className="bar"><Link href="/campus">Cleo</Link></div> : <Bar way={way.front ? { ...way, crumbs: way.crumbs.slice(0, 1) } : way} />}<h1 aria-live={way.page ? undefined : 'polite'}>{way.page ?? head}</h1>{way.page && head !== way.page && <p className="sub" aria-live="polite">{head}</p>}</div>
       {!!h && <div className="quad" style={{ '--h': `${h}px` } as React.CSSProperties}>
         <div className="sky" /><div className="earth" />
         {failed ? <Cleo mood="flat" wave={false} /> : loading ? <Walkers /> : empty ? <Cleo /> : scene ?? <Cleo />}
@@ -121,7 +103,6 @@ export function Screen({ title, children, scene, height = 190, needs = [], wide,
           : empty ? <Panel><p className="big">{empty.say}</p>{empty.action && <div className="acts">{empty.action}</div>}</Panel>
           : <>
             {stale && <p className="banner span2" role="status"><Mark is="time" />You're offline. This is how things last stood.</p>}
-            {tabs && <nav className="tabs span2" aria-label="Sections">{tabs.map(([t, h]) => <Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>{t}</Link>)}</nav>}
             {children}
           </>}
       </main>
@@ -130,7 +111,6 @@ export function Screen({ title, children, scene, height = 190, needs = [], wide,
   );
 }
 export const Walkers = () => <div className="set">{['#FF9330', '#27A8FF', '#FF6FB1'].map((c, i) => <div key={c} className="px walk" style={{ top: 90, '--w': 'min(1140px,100vw)', animationDelay: `${-i * 1.33}s` } as React.CSSProperties}><Walker colour={c} /></div>)}</div>;
-export { Bar };
 
 export function Toaster() {
   const [t, close] = useToast();

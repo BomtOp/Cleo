@@ -1,7 +1,8 @@
 'use client';
 import { date, type Drive, status, when } from '@cleo/shared';
 import { useState } from 'react';
-import { atLeast, ClubScreen } from '../parts/club-screen';
+import { atLeast } from '../parts/club-role';
+import { Screen } from '@/components/screen';
 import { Acts, B, Br, Btn, Field, Flex, Form, fromLocal, H2, More, None, Oops, P, Panel, Row, Rows, Small, Stack, Submit, Tag, TextBtn, toLocal } from '@/components/ui';
 import { api, useAct, useApi, useClub } from '@/lib/data';
 import { useId } from '@/lib/route';
@@ -18,14 +19,14 @@ export default function Recruitment() {
   const waiting = people.data?.filter((a) => !['accepted', 'rejected'].includes(a.status)) ?? [];
   const decided = people.data?.filter((a) => ['accepted', 'rejected'].includes(a.status)) ?? [];
   return (
-    <ClubScreen club={club.data} title={waiting.length ? `${waiting.length} ${waiting.length > 1 ? 'people want' : 'person wants'} in` : 'Find new people'} needs={drive ? [club, people] : [club]}>
+    <Screen club={club.data} title={waiting.length ? `${waiting.length} ${waiting.length > 1 ? 'people want' : 'person wants'} in` : 'Find new people'} needs={drive ? [club, people] : [club]}>
       <Stack>
         {drive && drives.length > 1 && <Panel><Field label="Which round?" value={drive.id} set={(v) => setPick(Number(v))} options={drives.map((d) => [d.id, `${d.title}${d.is_open ? '' : ' (closed)'}`])} /></Panel>}
         {drive && (waiting.length ? waiting.map((a, i) => <Person key={a.id} a={a} drive={drive} club={id} next={!i} />) : <Panel><None>{drive.is_open ? `Nobody is waiting for an answer. Applications stay open until ${date(drive.closes_at)}.` : 'Everyone has an answer.'}</None></Panel>)}
         {!!decided.length && <Panel title="Answered"><Rows>{decided.map((a) => { const [s, w] = a.status === 'accepted' ? ['ok' as const, "They're in"] : ['time' as const, 'Said no']; return <Row key={a.id} title={a.name} detail={a.notes} end={<Tag is={s}>{w}</Tag>} />; })}</Rows></Panel>}
       </Stack>
       <Stack><Open id={id} go={!waiting.length} /></Stack>
-    </ClubScreen>
+    </Screen>
   );
 }
 

@@ -1,5 +1,5 @@
 'use client';
-import { away, type Complaint, guestTabs, type HelpDesk } from '@cleo/shared';
+import { away, type Complaint, type HelpDesk } from '@cleo/shared';
 import { useState } from 'react';
 import { Call } from '@/components/fun';
 import { Screen } from '@/components/screen';
@@ -20,7 +20,7 @@ export default function Help() {
   const on = ['live', 'wrap_up'].includes(event.data?.status ?? '');
   const waiting = h?.inbox?.filter((c) => c.status !== 'sorted') ?? [];
   return (
-    <Screen title={waiting.length ? `${waiting.length} in the complaint box` : 'Need a hand?'} event={event.data} needs={[event, read]} tabs={event.data?.my_role === 'guest' ? guestTabs(id) : undefined}>
+    <Screen title={waiting.length ? `${waiting.length} in the complaint box` : 'Need a hand?'} event={event.data} needs={[event, read]}>
       {h && <>
         <Stack>
           {h.inbox && <Panel title="Complaint box">{h.inbox.length ? <Rows>{h.inbox.map((c) => <Handle key={c.id} id={id} c={c} manage={h.can_manage} />)}</Rows> : <None>Empty. That's a good sign.</None>}<Small>Crew can't open this. Some of it may be about them.</Small></Panel>}

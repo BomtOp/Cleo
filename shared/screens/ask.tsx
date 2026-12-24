@@ -1,5 +1,5 @@
 'use client';
-import { guestTabs, type Questions } from '@cleo/shared';
+import { type Questions } from '@cleo/shared';
 import { AskCleo } from '../parts/ask-cleo';
 import { Screen } from '@/components/screen';
 import { More, None, P, Panel, Row, Rows, Small, Stack, Tag } from '@/components/ui';
@@ -12,7 +12,7 @@ export default function Ask() {
   const read = useApi<Questions>(`/events/${id}/questions`, 20000);
   const q = read.data;
   return (
-    <Screen title="Ask Cleo" event={event.data} needs={[event, read]} height={0} tabs={event.data?.my_role === 'guest' ? guestTabs(id) : undefined}>
+    <Screen title="Ask Cleo" event={event.data} needs={[event, read]} height={0}>
       {event.data && q && <>
         <Panel><AskCleo slug={event.data.slug} id={id} name={event.data.name} /></Panel>
         <Stack>

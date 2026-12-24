@@ -85,12 +85,6 @@ export function makeHooks(api: Api, keep?: (path: string, data: unknown) => void
   function useLiveEvent(): EventOut | undefined {
     return useApi<EventOut[]>('/events').data?.find((e) => e.status === 'live' && e.my_role !== 'guest');
   }
-  /** The event whose tools the menu should show: only while someone who works on it is inside it. */
-  function useEventHere(path: string): number | undefined {
-    const { data } = useApi<EventOut[]>('/events');
-    const id = Number(path.match(/^\/events\/(\d+)/)?.[1]);
-    return id && (!data || data.some((e) => e.id === id && e.my_role !== 'guest')) ? id : undefined;
-  }
 
   /**
    * Do something, then refresh. Handles the three things every button needs: no double taps, a plain
@@ -137,5 +131,5 @@ export function makeHooks(api: Api, keep?: (path: string, data: unknown) => void
     return { act, error, busy, clear: () => setError('') };
   }
 
-  return { useApi, useMe, useEvent, useClub, useLiveEvent, useEventHere, useAct, useNews, useLooks };
+  return { useApi, useMe, useEvent, useClub, useLiveEvent, useAct, useNews, useLooks };
 }

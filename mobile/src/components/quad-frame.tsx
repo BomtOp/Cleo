@@ -1,4 +1,4 @@
-import { ART, type Choice, CITY, CLEO, type EventOut, first, GHOST, INK, lookFor, type Mood, PERSON, type Post, type QuadView, tokens, TOP, X } from '@cleo/shared';
+import { ART, type Choice, CITY, CLEO, type EventOut, first, GHOST, INK, lookFor, type Mood, PERSON, type Post, type QuadView, tokens, TOP, wayfind, X } from '@cleo/shared';
 import { type ComponentRef, memo, type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
@@ -31,10 +31,11 @@ export function QuadFrame({ view, event, title, pick, home, says, children }: Pr
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <ScrollView ref={page} contentContainerStyle={{ paddingBottom: 130 + bottom }} keyboardShouldPersistTaps="handled">
-        <Scene view={view} top={top} page={page} pick={pick} home={home} />
-        <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 6, left: 0, right: 0 }}><View pointerEvents="box-none" style={st.wrap}><Bar event={event} /><Text style={s.h1} accessibilityRole="header" accessibilityLiveRegion="polite">{title}</Text></View></View>
+        <View style={[st.wrap, { paddingTop: top + 6, marginBottom: -56, zIndex: 7 }]}><Bar way={wayfind(`/events/${event?.id ?? ''}`, { event })} /></View>
+        <View><Scene view={view} top={0} page={page} pick={pick} home={home} />
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 62, left: 0, right: 0 }}><View pointerEvents="box-none" style={st.wrap}><Text style={s.h1} accessibilityRole="header" accessibilityLiveRegion="polite">{title}</Text></View></View></View>
         <View style={[st.wrap, { gap: 24, marginTop: -6 }]}>
-          <View onLayout={(e) => { card.current = 494 + top + e.nativeEvent.layout.height; }}><Card>{says}</Card><SvgBox width={34} height={24} viewBox="0 0 34 24" style={{ position: 'absolute', left: 30, top: -20 }}><Path d="M3 24L15 3l16 21" fill="#fff" stroke={INK} strokeWidth={3.5} strokeLinejoin="round" /></SvgBox></View>
+          <View onLayout={(e) => { card.current = 550 + top + e.nativeEvent.layout.height; }}><Card>{says}</Card><SvgBox width={34} height={24} viewBox="0 0 34 24" style={{ position: 'absolute', left: 30, top: -20 }}><Path d="M3 24L15 3l16 21" fill="#fff" stroke={INK} strokeWidth={3.5} strokeLinejoin="round" /></SvgBox></View>
           {children}
         </View>
       </ScrollView>

@@ -1,11 +1,11 @@
 'use client';
 import { away, cap, type Club, date, plural, status } from '@cleo/shared';
 import { useState } from 'react';
-import { atLeast, ClubScreen } from '../parts/club-screen';
+import { atLeast } from '../parts/club-role';
 import { HandlesForm } from '../parts/handles';
 import { PeopleSearch } from '../parts/people-search';
 import { Elsewhere } from '../parts/share';
-import { Crowd } from '@/components/screen';
+import { Crowd, Screen } from '@/components/screen';
 import { Acts, Big, Br, Btn, Face, Field, Form, Good, H2, More, NameLink, None, Oops, P, Panel, Row, Rows, Sk, Small, Stack, Submit, Switch, Tag, TextBtn, TextLink } from '@/components/ui';
 import { api, useAct, useApi, useClub, useMe } from '@/lib/data';
 import { useId } from '@/lib/route';
@@ -23,7 +23,7 @@ export default function ClubPage() {
   const past = c?.events.filter((e) => ['closed', 'cancelled'].includes(e.status)) ?? [];
   const event = (e: Club['events'][number]) => { const [s, w] = status('event', e.status); return <Row key={e.id} title={<NameLink href={`/events/${e.id}`}>{e.name}</NameLink>} detail={date(e.starts_at)} end={c?.my_role || e.status === 'live' ? <Tag is={s}>{w}</Tag> : null} />; };
   return (
-    <ClubScreen club={c} title={c?.name ?? ''} needs={[read, me]} scene={c?.runs_it.length ? <Crowd people={(c.members ?? c.runs_it).map((m) => ({ id: m.user_id, name: m.name, note: cap(m.role) }))} /> : undefined}>
+    <Screen club={c} title={c?.name ?? ''} needs={[read, me]} scene={c?.runs_it.length ? <Crowd people={(c.members ?? c.runs_it).map((m) => ({ id: m.user_id, name: m.name, note: cap(m.role) }))} /> : undefined}>
       {c && <>
         <Stack>
           <Panel><Big>{c.tagline || 'No tagline yet.'}</Big>{!!c.about && <P>{c.about}</P>}<Elsewhere handles={c.handles} />
@@ -55,7 +55,7 @@ export default function ClubPage() {
             {president && c.committee && <More label="Add a role"><CommitteeRole club={c} /></More>}</Panel>
         </Stack>}
       </>}
-    </ClubScreen>
+    </Screen>
   );
 }
 

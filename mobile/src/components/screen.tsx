@@ -1,45 +1,41 @@
-import { type ApiError, CLEO, eventMenu, INK, type Look, type Mood, myLinks, tokens, useLook } from '@cleo/shared';
+import { type ApiError, CLEO, INK, type Look, type Mood, type Spot, TABS, tokens, useLook, type Way, wayfind } from '@cleo/shared';
 import { router, usePathname } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { ring, signOut, useEventHere, useLooks, useMe, useNews, useToast, waiting } from '@/lib/data';
-import { open } from '@/lib/route';
+import { ring, signOut, useLooks, useMe, useNews, useToast, waiting } from '@/lib/data';
 import { isCalm, saveCalm } from '@/lib/spring';
-import { LOUD, type Arms, Acts, Big, Btn, Card, Dots, Face, fig, Figure, Mark, Panel, s, Switch, TextBtn, Walker } from './ui';
+import { type Arms, Acts, Big, Btn, Card, Dots, fig, Figure, Mark, Panel, s, Switch, TextBtn, Walker } from './ui';
 
 const c = tokens.color;
 const ICONS = {
-  quad: '<path d="M3 12L14 4l11 8M6 11v13h16V11"/><path d="M11 24v-7h6v7"/>',
-  crew: '<circle cx="10" cy="9" r="5"/><path d="M2 24c0-6 3-9 8-9s8 3 8 9M19 5a5 5 0 010 9M22 16c3 1 4 4 4 8"/>',
-  report: '<path d="M5 11v7h4l10 5V6L9 11zM23 11v7"/>',
-  kit: '<path d="M3 10h22v14H3zM10 10V5h8v5M3 16h22"/>',
-  notes: '<path d="M6 3h16v22H6zM11 9h6M11 14h6"/>',
-  ticket: '<path d="M3 8h22v4a3 3 0 000 5v4H3v-4a3 3 0 000-5zM17 8v13"/>',
-  bell: '<path d="M4 21h20l-3-5v-5a7 7 0 00-14 0v5zM11 25h6"/>',
+  home: '<path d="M3 12L14 4l11 8M6 11v13h16V11"/><path d="M11 24v-7h6v7"/>',
+  events: '<path d="M4 7h20v17H4zM4 12h20M9 3v6M19 3v6"/>',
+  clubs: '<circle cx="10" cy="9" r="5"/><path d="M2 24c0-6 3-9 8-9s8 3 8 9M19 5a5 5 0 010 9M22 16c3 1 4 4 4 8"/>',
+  inbox: '<path d="M4 21h20l-3-5v-5a7 7 0 00-14 0v5zM11 25h6"/>',
+  me: '<circle cx="14" cy="9" r="5.5"/><path d="M4 25c0-6 4-9 10-9s10 3 10 9"/>',
 };
 const Icon = ({ is, on, size = 26 }: { is: keyof typeof ICONS; on?: boolean; size?: number }) => <SvgXml width={size} height={size} xml={`<svg viewBox="0 0 28 28" fill="${on ? c.sand : 'none'}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${ICONS[is]}</svg>`} />;
 
-/** The five places people go most. Going back to one you came from closes what's on top of it, so Back never gets long. */
+/** The same five places on every page. Going back to one you came from closes what's on top of it, so Back never gets long. */
 export function Dock() {
   const path = usePathname();
-  const e = useEventHere(path);
+  const way = wayfind(path);
+  const { data: me } = useMe();
+  useLooks(!!me);
+  const unread = useNews(!!me, ring)?.unread ?? 0;
   const { bottom } = useSafeAreaInsets();
-  const base = `/events/${e}`;
-  const items: [string, keyof typeof ICONS, string][] = e
-    ? [['Quad', 'quad', base], ['Crew', 'crew', `${base}/crew`], ['Report', 'report', `${base}/report`], ['Kit', 'kit', `${base}/resources`], ['Notes', 'notes', `${base}/notes`]]
-    : [['Home', 'quad', '/campus'], ["What's on", 'notes', '/events'], ['Clubs', 'crew', '/clubs'], ['Shifts', 'kit', '/me'], ['Tickets', 'ticket', '/me/tickets']];
   return (
     <View pointerEvents="box-none" style={[st.dockAt, { bottom: Math.max(16, bottom + 6) }]}>
       <View style={[s.under, { borderRadius: tokens.radius.dock, top: 5, left: 5, right: -5, bottom: -5 }]} />
       <View style={st.dock} accessibilityRole="tablist">
-        {items.map(([name, icon, href], i) => {
-          const on = path === href || (!e && ['/events', '/clubs'].includes(href) && path.startsWith(`${href}/`));
-          return <Pressable key={name} style={i === 2 ? { width: 84, alignItems: 'center' } : st.tab} onPress={() => path !== href && router.dismissTo(href as '/')} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: on }}>
+        {TABS.map(([name, icon, href], i) => {
+          const on = way.tab === href;
+          return <Pressable key={name} style={i === 2 ? { width: 84, alignItems: 'center' } : st.tab} onPress={() => path !== href && router.dismissTo(href as '/')} accessibilityRole="tab" accessibilityLabel={name === 'Inbox' && unread ? `Inbox, ${unread} new` : name} accessibilityState={{ selected: on }}>
             {i === 2 ? <View style={{ marginTop: -28 }}><View style={[s.under, { borderRadius: 40, top: 5, left: 0, right: 0, bottom: -5 }]} /><View style={[st.mid, on && { backgroundColor: c.sand }]}><Icon is={icon} /><Text style={st.tabText}>{name}</Text></View></View>
-              : <><Icon is={icon} on={on} /><Text style={st.tabText}>{name}</Text>{on && <View style={{ width: 20, height: 4, borderRadius: 4, backgroundColor: INK, marginBottom: -5 }} />}</>}
+              : <><View><Icon is={icon} on={on} />{name === 'Inbox' && unread > 0 && <View style={st.count}><Text style={{ fontFamily: fig(800), fontSize: 12, lineHeight: 15, color: INK }}>{unread > 9 ? '9+' : unread}</Text></View>}</View><Text style={st.tabText}>{name}</Text>{on && <View style={{ width: 20, height: 4, borderRadius: 4, backgroundColor: INK, marginBottom: -5 }} />}</>}
           </Pressable>;
         })}
       </View>
@@ -47,37 +43,24 @@ export function Dock() {
   );
 }
 
-export function Bar({ event, club }: { event?: { id: number; name: string; my_role?: string }; club?: { id: number; name: string } }) {
-  const [menu, setMenu] = useState<'' | 'event' | 'me'>('');
-  const { data: me } = useMe();
-  useLooks(!!me);
-  const news = useNews(!!me, ring);
+/** The way back, then the sections of the event, the club or your own things. */
+export function Bar({ way }: { way: Way }) {
   const path = usePathname();
-  const { top } = useSafeAreaInsets();
-  const [calm, setCalm] = useState(isCalm());
-  const groups: [string, [string, string][]][] = menu === 'event' ? eventMenu(event!) : [['', myLinks(me?.campus_role === 'student')]];
-  const pick = event && event.my_role !== 'guest';
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 58 }}>
-      {event && <Pressable style={[st.icon, { marginLeft: -10 }]} onPress={() => router.dismissTo('/campus' as '/')} accessibilityRole="link" accessibilityLabel="Campus home"><Icon is="quad" /></Pressable>}
-      <Pressable style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="button" accessibilityLabel={pick ? `${event.name}, menu` : club?.name ?? 'Cleo home'} onPress={() => (pick ? setMenu('event') : open(club ? `/clubs/${club.id}` : '/campus'))}>
-        <Text style={[st.barText, { flexShrink: 1 }]} numberOfLines={1}>{pick ? event.name : club?.name ?? 'Cleo'}</Text>{pick && <Text style={st.barText}>▾</Text>}
-      </Pressable>
-      {me && <>
-        <Pressable style={st.icon} onPress={() => open('/inbox')} accessibilityRole="button" accessibilityLabel={`Messages, ${news?.unread ?? 0} new`}><Icon is="bell" size={28} />{!!news?.unread && <View style={st.count}><Text style={{ fontFamily: fig(800), fontSize: 12, lineHeight: 15, color: INK }}>{news.unread > 9 ? '9+' : news.unread}</Text></View>}</Pressable>
-        <Pressable style={st.icon} onPress={() => setMenu('me')} accessibilityRole="button" accessibilityLabel="You and settings"><Face id={me.id} /></Pressable>
-      </>}
-      {menu !== '' && <Modal transparent animationType="fade" onRequestClose={() => setMenu('')}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenu('')} accessibilityLabel="Close menu" accessibilityRole="button" />
-        <View style={[{ position: 'absolute', top: top + 62, width: 300, maxHeight: '75%' }, menu === 'event' ? { left: 20 } : { right: 20 }]}><Card style={{ paddingVertical: 8 }}><ScrollView style={{ maxHeight: 480 }}>
-          {groups.map(([title, links]) => <View key={title}>{!!title && <Text style={st.group} accessibilityRole="header">{title}</Text>}
-            {links.map(([t, h], i) => <Pressable key={h} style={[st.item, i > 0 && s.rule]} onPress={() => { setMenu(''); if (path !== h) open(h); }} accessibilityRole="link"><Text style={[s.bold, path === h && s.link]}>{t}</Text></Pressable>)}</View>)}
-          {menu === 'me' && <><View style={s.rule}><Switch on={calm} set={(v) => { setCalm(v); saveCalm(v); }}>Less movement</Switch></View>
-            <Pressable style={[st.item, s.rule]} onPress={() => { setMenu(''); signOut().then(() => router.replace('/signin')); }} accessibilityRole="button"><Text style={s.bold}>Sign out</Text></Pressable></>}
-        </ScrollView></Card></View>
-      </Modal>}
+  const swap = (href: string) => path !== href && router.replace(href as '/'); // so Back leaves the event instead of retracing every section
+  return <>
+    <View style={st.bar}>
+      {way.crumbs.length ? way.crumbs.map(([name, href], i) => <Pressable key={href} style={[st.crumb, i > 0 && { flexShrink: 1 }]} onPress={() => path !== href && router.dismissTo(href as '/')} accessibilityRole="link" accessibilityLabel={i ? name : `Back to ${name}`}>
+        <Text style={[st.barText, !i && { color: c.mute }]} numberOfLines={1}>{i ? `/ ${name}` : `‹ ${name}`}</Text></Pressable>) : <Pressable style={st.crumb} onPress={() => path !== '/campus' && router.dismissTo('/campus' as '/')} accessibilityRole="link" accessibilityLabel="Cleo home"><Text style={st.barText}>Cleo</Text></Pressable>}
     </View>
-  );
+    {way.sections.length > 1 && <View style={st.sections} accessibilityRole="tablist">{way.sections.map((x) => <Pressable key={x.name} style={[st.part, x === way.section && { borderColor: c.lead }]} onPress={() => swap(x.pages[0][1])} accessibilityRole="tab" accessibilityState={{ selected: x === way.section }}><Text style={{ fontFamily: fig(x === way.section ? 800 : 700), fontSize: 15, lineHeight: 20, color: INK }}>{x.name}</Text></Pressable>)}</View>}
+    {(way.section?.pages.length ?? 0) > 1 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 }}>{way.section!.pages.map(([name, href]) => { const on = path === href || path.startsWith(`${href}/`); return <Pressable key={href} style={[st.section, on && { backgroundColor: '#fff', borderColor: INK }]} onPress={() => swap(href)} accessibilityRole="tab" accessibilityState={{ selected: on }}><Text style={s.bold}>{name}</Text></Pressable>; })}</View>}
+  </>;
+}
+
+/** What belongs to this phone rather than to the person. */
+export function Settings() {
+  const [calm, setCalm] = useState(isCalm());
+  return <Panel title="This device"><Switch on={calm} set={(v) => { setCalm(v); saveCalm(v); }}>Less movement</Switch><Acts><Btn onClick={() => signOut().then(() => router.replace('/signin'))}>Sign out</Btn></Acts></Panel>;
 }
 
 /** Someone standing on the strip of ground. x is a percentage of its width. */
@@ -120,13 +103,14 @@ export function Passer({ colour, wait = 0, top = 90 }: { colour: string; wait?: 
 
 type Load = { data?: unknown; error?: ApiError; mutate: () => unknown };
 type ScreenProps = {
-  title: ReactNode; children: ReactNode; scene?: ReactNode; height?: number; needs?: Load[]; wide?: boolean; bare?: boolean; tabs?: [string, string][];
-  event?: { id: number; name: string; my_role?: string }; club?: { id: number; name: string };
+  title: ReactNode; children: ReactNode; scene?: ReactNode; height?: number; needs?: Load[]; wide?: boolean; bare?: boolean; event?: Spot; club?: Spot;
   empty?: { title: string; say: string; action?: ReactNode } | false | null;
 };
-/** Every screen but home: the bar, a headline, the strip of quad, then cards. Also draws the waiting, offline and empty states. */
-export function Screen({ title, children, scene, height = 190, needs = [], bare, tabs, event, club, empty }: ScreenProps) {
+/** Every screen but an event's overview: where you are, the page's name, how things stand, then cards. Also draws the waiting, offline and empty states. */
+export function Screen({ title, children, scene, height = 190, needs = [], bare, event, club, empty }: ScreenProps) {
   const path = usePathname();
+  const { data: me } = useMe();
+  const way = wayfind(path, { event, club, student: !me || me.campus_role === 'student' });
   const { top, bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [pulling, setPulling] = useState(false);
@@ -136,12 +120,14 @@ export function Screen({ title, children, scene, height = 190, needs = [], bare,
   useEffect(() => { if (failed?.status === 401) router.replace({ pathname: '/signin', params: { next: path } }); }, [failed, path]);
   const head = failed ? (failed.offline ? "You're offline" : failed.status === 404 ? "Can't find that" : failed.status === 403 ? 'Not yours to open' : 'That went wrong') : loading ? 'One moment' : empty ? empty.title : title;
   const again = () => Promise.all(needs.map((n) => n.mutate()));
-  const h = failed || loading || empty ? 190 : height; // 0 leaves the strip out
+  // Inside a section the page's own name stays put and the news goes under it.
+  const h = way.section && !way.front && (!scene || failed || loading || empty) ? 0 : failed || loading || empty ? 190 : height; // 0 leaves the strip out
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.paper }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: top + 6, paddingBottom: bare ? 40 + bottom : 130 + bottom }}
         refreshControl={<RefreshControl refreshing={pulling} tintColor={INK} onRefresh={() => { setPulling(true); again().finally(() => setPulling(false)); }} />}>
-        <View style={st.wrap}><Bar event={event} club={club} /><Text style={s.h1} accessibilityRole="header" accessibilityLiveRegion="polite">{head}</Text></View>
+        <View style={st.wrap}>{bare ? <View style={st.bar}><Text style={st.barText}>Cleo</Text></View> : <Bar way={way.front ? { ...way, crumbs: way.crumbs.slice(0, 1) } : way} />}
+          <Text style={s.h1} accessibilityRole="header" accessibilityLiveRegion="polite">{way.page ?? head}</Text>{!!way.page && head !== way.page && <Text style={st.sub} accessibilityLiveRegion="polite">{head}</Text>}</View>
         {!!h && <View style={{ height: h, marginTop: 8, overflow: 'hidden' }}>
           <Dots w={width} h={h - 58} /><View style={st.earth} />
           <View style={{ flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' }}>{failed ? <Cleo mood="flat" wave={false} /> : loading ? <Walkers /> : empty ? <Cleo /> : scene ?? <Cleo />}</View>
@@ -152,7 +138,6 @@ export function Screen({ title, children, scene, height = 190, needs = [], bare,
             : empty ? <Panel><Big>{empty.say}</Big>{empty.action && <Acts>{empty.action}</Acts>}</Panel>
             : <>
               {stale && <Stale />}
-              {tabs && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 0, marginHorizontal: -6 }}>{tabs.map(([t, href]) => <Pressable key={href} style={[st.section, path === href && { backgroundColor: '#fff', borderColor: INK }]} onPress={() => path !== href && router.replace(href as '/')} accessibilityRole="tab" accessibilityState={{ selected: path === href }}><Text style={s.bold}>{t}</Text></Pressable>)}</View>}
               {children}
             </>}
         </View>
@@ -182,10 +167,12 @@ export const st = StyleSheet.create({
   tabText: { fontFamily: fig(700), fontSize: 13, lineHeight: 15, color: INK },
   mid: { width: 78, height: 78, borderRadius: 39, borderWidth: 3.5, borderColor: INK, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3 },
   barText: { fontFamily: fig(800), fontSize: 17, lineHeight: 22, color: INK },
-  icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  count: { position: 'absolute', right: 4, top: 4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: INK, backgroundColor: c.trouble, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  group: { fontFamily: LOUD, fontSize: 21, letterSpacing: 0.4, color: tokens.color.mute, marginTop: 12 },
-  item: { minHeight: 48, justifyContent: 'center' },
+  count: { position: 'absolute', left: 16, top: -8, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: INK, backgroundColor: c.trouble, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 54, gap: 8 },
+  crumb: { minHeight: 48, justifyContent: 'center' },
+  sections: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 3, borderColor: INK, marginBottom: 8 },
+  part: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, borderBottomWidth: 6, borderColor: 'transparent' },
+  sub: { fontFamily: fig(700), fontSize: 18, lineHeight: 24, color: c.mute, marginTop: 2 },
   who: { fontFamily: fig(700), fontSize: 15, lineHeight: 18, color: INK, textAlign: 'center' },
   section: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 99, borderWidth: 2.5, borderColor: 'transparent' },
   banner: { flexDirection: 'row', gap: 9, alignItems: 'center', backgroundColor: c.sand, borderWidth: 2.5, borderColor: INK, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },

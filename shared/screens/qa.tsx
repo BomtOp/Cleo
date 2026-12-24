@@ -1,5 +1,5 @@
 'use client';
-import { guestTabs, type QaBoard } from '@cleo/shared';
+import { type QaBoard } from '@cleo/shared';
 import { useState } from 'react';
 import { Screen } from '@/components/screen';
 import { Acts, Big, Btn, Chips, Field, Flex, Form, None, Oops, P, Panel, Row, Rows, Small, Stack, Submit, Tag, TextBtn } from '@/components/ui';
@@ -36,7 +36,7 @@ export default function LiveQa() {
   };
 
   return (
-    <Screen title="Live Q&A and polls" event={event.data} needs={[event, read]} height={0} tabs={event.data?.my_role === 'guest' ? guestTabs(id) : undefined}>
+    <Screen title="Live Q&A and polls" event={event.data} needs={[event, read]} height={0}>
       <Stack>
         {!on && <None>This event is over, so questions and polls are closed.</None>}
         {on && <Panel title="Ask the speaker">
