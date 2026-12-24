@@ -91,6 +91,10 @@ Only someone who had a ticket can review, and only after the event. If the door 
 
 `mobile/src/lib/store.ts` keeps the last thing each screen loaded. Checking in, starting and finishing a job are queued with their own id. When the signal returns, `/sync` applies them in order. The id makes a repeat harmless, and a change that no longer fits goes to a person to sort out.
 
+## Finding your way around
+
+`shared/links.ts` decides where every page lives, for both apps. Five places never change: Home, Events, Clubs, Inbox and Me. Inside an event the sections follow the order the work happens: Overview, Plan, Crew, Live, Guests, After. Guests get Event, Questions, Join in and Help. `wayfind()` takes the address and says which section is lit, the page's name and the way back, so no screen has to know. `npm test` checks that every link has a page in both apps, that no page sits in two places, and that no section has more than six.
+
 ## One set of screens, two apps
 
 A file in `shared/screens` imports `@/components/ui` and `@/lib/data`. In the website `@/` means `web/src`, in the phone app `mobile/src`. Both folders offer the same names, so the screen doesn't know which one it runs in. Dragging, maps and the camera are written separately for each.
