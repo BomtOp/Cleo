@@ -16,7 +16,7 @@ const NEXT: Record<string, [string, string, string][]> = {
 const SAY: Record<string, string> = {
   draft: 'Only your team can see this. When the plan is ready, send it for approval.', proposed: "It's with the people who approve events. You can keep editing the plan.",
   approved: 'Everyone who had to agree has agreed. People can sign up now.', live: "The event is on. When it's over, start wrapping up.",
-  wrap_up: 'Finish the last jobs and problems, keep the lessons in Notes, then close it.', closed: 'This event is finished. Its record stays.', cancelled: 'This event was called off.',
+  wrap_up: 'Finish the last jobs and problems, keep the lessons under After, then close it.', closed: 'This event is finished. Its record stays.', cancelled: 'This event was called off.',
 };
 
 export default function Team() {

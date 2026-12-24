@@ -21,7 +21,7 @@ export default function RisksPage() {
   const manage = ['lead', 'organiser'].includes(event.data?.my_role ?? '');
   const open = over.data?.readiness.open ?? [];
   const passed = over.data?.readiness.passed ?? [];
-  const groups = [['Approval', /\/events\/\d+$/], ['Jobs', /plan$/], ['Crew', /crew$/], ['Kit', /resources$/], ['Problems', /incidents/]] as const;
+  const groups = [['Approval', /\/events\/\d+$/], ['Jobs', /plan$/], ['Crew', /crew$/], ['Rooms and kit', /resources$/], ['Problems', /incidents/]] as const;
   const set = (rid: number, s: string, said: string) => act(() => api.post(`/events/${id}/risks/${rid}/status?status=${s}`), said);
   return (
     <Screen title={open.length ? `${open.length} ${open.length > 1 ? 'things' : 'thing'} to sort` : 'Ready to open'} event={event.data} needs={[event, read, over]}

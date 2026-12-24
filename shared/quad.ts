@@ -130,8 +130,8 @@ export function quad(o: Overview, plan: Plan, crew: Crew, items: RunItem[], inci
     proposed: ['Waiting for a yes', 'The plan is with the people who approve events. You can keep working on it.'],
     approved: ["Everyone's in place", 'Approved and ready. The next few hours have the people they need.'],
     live: ["Everyone's in place", 'Every important job in the next three hours has someone on it.'],
-    wrap_up: ["That's a wrap", 'Finish the last jobs, then write down what you learned in Notes.'],
-    closed: ['All done', 'Replay the night in Notes, or start the next one from its runbook.'],
+    wrap_up: ["That's a wrap", 'Finish the last jobs, then write down what you learned under After.'],
+    closed: ['All done', 'Replay the night under After, or start the next one from its runbook.'],
     cancelled: ['Called off', 'Nothing left to do here.'],
   };
   let mode: Quad['mode'] = 'set';
